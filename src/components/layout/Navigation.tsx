@@ -1,6 +1,5 @@
 'use client'
 
-import Link from 'next/link'
 import { useState, useEffect } from 'react'
 import { motion, useScroll, useTransform } from 'framer-motion'
 import { usePathname } from 'next/navigation'
@@ -62,15 +61,7 @@ export default function Navigation() {
       />
 
       <div className="relative mx-auto px-5 md:px-10">
-        <div className="flex items-center justify-between gap-4">
-          {/* Left: Logo */}
-          <Link
-            href="/"
-            className="font-display text-lg font-semibold text-white transition-colors hover:text-accent"
-          >
-            Adwait M.
-          </Link>
-
+        <div className="flex items-center justify-end gap-4">
           {/* Floating Pill Navigation */}
           <motion.div
             className="relative flex items-center rounded-full px-1 py-1"
