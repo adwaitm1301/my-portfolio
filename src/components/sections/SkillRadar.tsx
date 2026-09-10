@@ -24,10 +24,10 @@ const skills: SkillData[] = [
     description: 'APIs, databases, scalability, system design',
   },
   {
-    category: 'FinTech Systems',
+    category: 'Deep Learning',
     level: 85,
     label: 'Deep Focus',
-    description: 'Trading systems, market analysis, quantitative modeling',
+    description: 'Neural network architectures, NLP, training and evaluation',
   },
   {
     category: 'Frontend Development',
@@ -42,10 +42,10 @@ const skills: SkillData[] = [
     description: 'Docker, CI/CD pipelines, cloud infrastructure',
   },
   {
-    category: 'Product Strategy',
+    category: 'ML Systems & Deployment',
     level: 74,
     label: 'Growing',
-    description: 'Market validation, user research, strategy execution',
+    description: 'Data pipelines, inference optimization, serving models in production',
   },
 ]
 

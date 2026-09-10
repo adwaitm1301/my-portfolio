@@ -26,7 +26,7 @@ export default function GitHubStats() {
   useEffect(() => {
     const fetchGitHub = async () => {
       try {
-        const username = 'Addyy-M13'
+        const username = 'adwaitm1301'
 
         // Fetch user stats
         const userRes = await fetch(`https://api.github.com/users/${username}`)
@@ -70,6 +70,10 @@ export default function GitHubStats() {
     fetchGitHub()
   }, [])
 
+  // Nothing to show (API failed, rate-limited, or no public repos yet).
+  // Render nothing rather than empty headings.
+  if (loading || repos.length === 0) return null
+
   return (
     <section className="px-5 py-24 bg-neutral-950/60 md:px-10 md:py-36">
       <div className="mx-auto max-w-6xl">
@@ -78,7 +82,6 @@ export default function GitHubStats() {
             <h2 className="font-display text-5xl font-normal tracking-[-0.04em] md:text-7xl">
               Open Source
             </h2>
-            <span className="text-3xl">📦</span>
           </div>
           <p className="mb-16 font-serif italic text-lg text-neutral-400">
             Pulled live from the GitHub API. Nothing curated, nothing staged.
@@ -159,7 +162,7 @@ export default function GitHubStats() {
         <Reveal delay={0.3} className="mt-12">
           <div className="text-center">
             <a
-              href="https://github.com/Addyy-M13"
+              href="https://github.com/adwaitm1301"
               target="_blank"
               rel="noopener noreferrer"
               className="inline-block bg-accent hover:bg-accent/90 text-black font-display font-semibold px-8 py-3 rounded-lg transition-all hover:scale-105"

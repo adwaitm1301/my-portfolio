@@ -1,6 +1,6 @@
 # my-portfolio
 
-This is my personal site. Built it to actually show what I've been working on instead of just listing it on a resume. I'm a CS undergrad at BITS Pilani, mostly interested in ML systems and trading tools, and this repo is the Next.js app behind [adwait.site](https://adwait.site).
+This is my personal site. Built it to actually show what I've been working on instead of just listing it on a resume. I'm a CS undergrad at BITS Pilani, mostly interested in machine learning and deep learning, and this repo is the Next.js app behind [adwait.site](https://adwait.site).
 
 ## what's on it
 
@@ -60,4 +60,4 @@ src/
 
 Mostly because I wanted a place that actually reflects how I think about building things, not a template with my name swapped in. Still adding to it as I ship more.
 
-If something's broken or you just want to talk about ML, markets, or systems stuff, reach out. Contact info's on the site.
+If something's broken or you just want to talk about ML, deep learning, or systems stuff, reach out. Contact info's on the site.

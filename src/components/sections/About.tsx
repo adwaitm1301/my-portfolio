@@ -1,7 +1,7 @@
 import ScrollColorText from '@/components/shared/ScrollColorText'
 
 const ABOUT_TEXT =
-  "I build systems at the intersection of AI and markets. I learn through implementation and value execution over theory. I believe the most innovative ideas emerge through collaboration. I'm drawn to unsolved problems and the technical challenge of bringing complex ideas to production. If you're interested in discussing how markets work, how AI shapes engineering, or building meaningful systems, let's connect."
+  "I build machine learning systems and the products around them. I learn through implementation and value execution over theory. I believe the most innovative ideas emerge through collaboration. I'm drawn to unsolved problems and the technical challenge of taking a model from a notebook to something people actually use. If you're interested in discussing deep learning, applied AI, or building meaningful systems, let's connect."
 
 export default function About() {
   return (

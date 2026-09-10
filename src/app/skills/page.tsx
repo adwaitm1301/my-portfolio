@@ -7,7 +7,7 @@ import Expertise from '@/components/sections/Expertise'
 export const metadata: Metadata = {
   title: 'Skills & Expertise',
   description:
-    'ML, FinTech systems, and full-stack development. An honest map of what I build with, from daily drivers to areas I am actively leveling up.',
+    'Machine learning, deep learning, and full-stack development. An honest map of what I build with, from daily drivers to areas I am actively leveling up.',
 }
 
 export default function SkillsPage() {

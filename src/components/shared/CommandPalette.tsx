@@ -58,8 +58,8 @@ const COMMANDS: CommandItem[] = [
     perform: () => window.open('https://calendly.com/adwait-m-1301', '_blank'),
   },
   {
-    id: 'github', label: 'Open GitHub', hint: 'github.com/Addyy-M13', section: 'Actions', icon: LinkIcon,
-    perform: () => window.open('https://github.com/Addyy-M13', '_blank'),
+    id: 'github', label: 'Open GitHub', hint: 'github.com/adwaitm1301', section: 'Actions', icon: LinkIcon,
+    perform: () => window.open('https://github.com/adwaitm1301', '_blank'),
   },
   {
     id: 'linkedin', label: 'Open LinkedIn', hint: 'linkedin.com/in/adwaitm1301', section: 'Actions', icon: LinkIcon,

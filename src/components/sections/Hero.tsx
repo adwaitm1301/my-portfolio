@@ -37,15 +37,15 @@ export default function Hero() {
         </div>
 
         <h2 className="mt-2 font-display font-normal leading-[0.9] tracking-[-0.06em] text-accent text-[clamp(32px,7vw,88px)]">
-          <LetterReveal text="Building at the" delay={0.35} stagger={0.015} />
+          <LetterReveal text="Building" delay={0.35} stagger={0.015} />
           <br />
           <LetterReveal
-            text="intersection of AI and"
+            text="AI systems that"
             delay={0.55}
             stagger={0.015}
           />
           <br />
-          <LetterReveal text="Markets" delay={0.85} stagger={0.015} />
+          <LetterReveal text="actually learn" delay={0.85} stagger={0.015} />
         </h2>
 
         <p className="mt-3 font-serif italic leading-[1.05] tracking-[-0.02em] text-accent-red text-[clamp(28px,6vw,72px)]">

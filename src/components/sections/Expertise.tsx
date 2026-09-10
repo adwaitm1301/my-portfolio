@@ -4,13 +4,13 @@ const expertiseAreas = [
   {
     title: 'AI & Machine Learning',
     description:
-      'I build neural networks that actually learn. From emotion detection in text to real-time pattern recognition, I understand how to extract meaning from data. Training pipelines, data augmentation, evaluation, deployment. I\'ve taken models from notebook to production, not just tutorials.',
-    focus: ['Neural Networks', 'Deep Learning', 'NLP', 'Computer Vision', 'Model Optimization'],
+      'I build neural networks that actually learn. Most of my work so far is in NLP, specifically emotion detection across multiple Indian languages, where direct translation loses the nuance the model needs. Training pipelines, evaluation, and getting a model out of a notebook and into something people can use.',
+    focus: ['Neural Networks', 'Deep Learning', 'NLP', 'Model Training', 'Model Optimization'],
   },
   {
     title: 'Full-Stack Product Development',
     description:
-      'I ship products end-to-end. AntarYatra went from idea to a live, deployed platform with real users. I handle architecture decisions, performance trade-offs, and actually think about user experience. React to databases to deployment, I know the whole chain.',
+      'I ship products end-to-end. AntarYatra went from an idea to a deployed platform I am still actively building on. I handle architecture decisions, performance trade-offs, and actually think about user experience. React to databases to deployment, I know the whole chain.',
     focus: ['System Design', 'Performance', 'Scalability', 'DevOps', 'User Experience'],
   },
 ]

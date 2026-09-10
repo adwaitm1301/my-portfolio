@@ -39,17 +39,17 @@ const FAQS: FAQItem[] = [
   {
     question: 'Are you into competitive programming?',
     answer:
-      'Yes. Codeforces, LeetCode, algorithm competitions. Strong foundation in algorithmic problem-solving. However, the most valuable learning comes from building production systems — real-world problems teach more than contest challenges.',
+      'Yes. Codeforces, LeetCode, algorithm competitions. Strong foundation in algorithmic problem-solving. That said, the most valuable learning comes from building production systems. Real-world problems teach more than contest challenges.',
   },
   {
     question: 'What are you currently learning?',
     answer:
-      'Low-latency systems and optimization (profiling, cache behavior, syscalls). Quantitative finance fundamentals. Comparing languages: Rust vs C++ for production systems. Diving deep into ML systems design.',
+      'Deep learning architectures beyond the basics: attention, transformers, and how they actually behave when you train them. Model optimization and inference speed. Getting better at the systems side of ML, from data pipelines to deployment.',
   },
   {
-    question: 'What made you interested in ML and markets?',
+    question: 'What made you interested in ML?',
     answer:
-      'Markets are concrete. You build something and you see if it works on real data. ML needs evaluation metrics, not just intuition. The intersection is where engineering discipline meets complex problems.',
+      'It is the rare field where you cannot fool yourself. A model either generalizes on data it has never seen or it does not, and the metrics tell you which. Building AntarYatra taught me that the interesting problems are not the architecture, they are the messy parts: data quality, evaluation, and making it work outside a notebook.',
   },
   {
     question: 'How do I connect with you?',
@@ -59,12 +59,12 @@ const FAQS: FAQItem[] = [
   {
     question: 'What internships are you looking for?',
     answer:
-      'ML systems engineering, quantitative research, backend/systems, or full-stack. Seeking positions with meaningful project ownership. Drawn to companies solving challenging technical problems.',
+      'Machine learning and deep learning roles, ML engineering, or backend and full-stack work that touches applied AI. Seeking positions with meaningful project ownership. Drawn to teams solving challenging technical problems.',
   },
   {
     question: 'What do you want to build long-term?',
     answer:
-      'High-performance intelligent systems. Problems at the intersection of machine learning and systems optimization. Exploring startups, research, or scaled teams — the technical challenge matters most.',
+      'Deep learning systems that hold up outside a demo: accurate, fast, and useful to real people. Still exploring whether that looks like startups, research, or a larger team. The technical challenge matters more than the format.',
   },
 ]
 

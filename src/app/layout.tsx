@@ -37,14 +37,15 @@ const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: 'Adwait M. | Building at the intersection of AI and Markets',
+    default: 'Adwait M. | Building AI systems that actually learn',
     template: '%s | Adwait M.',
   },
   description:
-    'Undergrad @ BITS Pilani. I build ML systems and full-stack products like AntarYatra, an AI-powered mental wellness platform.',
+    'Undergrad @ BITS Pilani. I build machine learning and deep learning systems, and full-stack products like AntarYatra, an AI-powered mental wellness platform.',
   keywords: [
     'Adwait M',
     'machine learning',
+    'deep learning',
     'AntarYatra',
     'BITS Pilani',
     'full-stack developer',
@@ -54,15 +55,15 @@ export const metadata: Metadata = {
     type: 'website',
     url: siteUrl,
     siteName: 'Adwait M.',
-    title: 'Adwait M. | Building at the intersection of AI and Markets',
+    title: 'Adwait M. | Building AI systems that actually learn',
     description:
-      'Second-year CS student at BITS Pilani. I build ML systems, trading tools, and full-stack products.',
+      'Undergrad @ BITS Pilani. I build machine learning and deep learning systems, from model training through production deployment.',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Adwait M. | Building at the intersection of AI and Markets',
+    title: 'Adwait M. | Building AI systems that actually learn',
     description:
-      'Second-year CS student at BITS Pilani. I build ML systems, trading tools, and full-stack products.',
+      'Undergrad @ BITS Pilani. I build machine learning and deep learning systems, from model training through production deployment.',
   },
   robots: {
     index: true,

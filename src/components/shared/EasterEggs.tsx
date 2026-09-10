@@ -7,7 +7,7 @@ const MATRIX_CHARS = '01アイウエオカキクケコサシスセソタチツ�
 
 export default function EasterEggs() {
   const [matrixActive, setMatrixActive] = useState(false)
-  const [stockCrash, setStockCrash] = useState(false)
+  const [gradientExplode, setGradientExplode] = useState(false)
   const [devPanelOpen, setDevPanelOpen] = useState(false)
   const [sleepyMode, setSleepyMode] = useState(false)
   const [cheatMessage, setCheatMessage] = useState(false)
@@ -39,11 +39,11 @@ export default function EasterEggs() {
         return
       }
 
-      // Ctrl+Shift+S = Stock crash
+      // Ctrl+Shift+S = Exploding gradient
       if (e.ctrlKey && e.shiftKey && e.key.toUpperCase() === 'S') {
         e.preventDefault()
-        setStockCrash(true)
-        setTimeout(() => setStockCrash(false), 3000)
+        setGradientExplode(true)
+        setTimeout(() => setGradientExplode(false), 3000)
         return
       }
 
@@ -111,9 +111,9 @@ export default function EasterEggs() {
         )}
       </AnimatePresence>
 
-      {/* Stock crash overlay */}
+      {/* Exploding gradient overlay */}
       <AnimatePresence>
-        {stockCrash && (
+        {gradientExplode && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -144,7 +144,7 @@ export default function EasterEggs() {
                     '0 0 20px rgba(255,0,0,0.8), 0 0 40px rgba(255,0,0,0.5)',
                 }}
               >
-MARKET CRASHED
+GRADIENT EXPLODED
               </div>
             </motion.div>
 

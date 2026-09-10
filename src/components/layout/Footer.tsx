@@ -10,7 +10,7 @@ export default function Footer() {
               Adwait M.
             </p>
             <p className="mt-3 max-w-sm font-serif text-lg italic text-neutral-400">
-              Building at the intersection of AI and Markets.
+              Building AI systems that actually learn.
             </p>
           </div>
           <div className="flex gap-16 font-display text-sm">
@@ -36,7 +36,7 @@ export default function Footer() {
                 Connect
               </p>
               <a
-                href="https://github.com/Addyy-M13"
+                href="https://github.com/adwaitm1301"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="transition-colors hover:text-accent"

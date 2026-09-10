@@ -7,7 +7,7 @@ const techCategories = [
   },
   {
     category: 'AI & ML',
-    items: ['TensorFlow', 'PyTorch', 'Hugging Face', 'Librosa', 'Scikit-learn'],
+    items: ['PyTorch', 'Hugging Face', 'Scikit-learn', 'NumPy', 'Pandas'],
   },
   {
     category: 'Backend',
@@ -19,11 +19,7 @@ const techCategories = [
   },
   {
     category: 'DevOps & Deployment',
-    items: ['Docker', 'Vercel', 'Railway', 'GitHub Actions', 'AWS'],
-  },
-  {
-    category: 'Finance & Data',
-    items: ['NumPy', 'Pandas', 'Plotly', 'Alpaca API', 'Yahoo Finance'],
+    items: ['Docker', 'Vercel', 'Railway', 'GitHub Actions'],
   },
 ]
 

@@ -35,7 +35,7 @@ export default function Navigation() {
     { id: 'skills', label: 'Skills', href: '/skills' },
     { id: 'impact', label: 'Impact', href: '/impact' },
     { id: 'case-studies', label: 'Case Studies', href: '/case-studies' },
-    { id: 'github', label: 'GitHub', href: 'https://github.com/Addyy-M13' },
+    { id: 'github', label: 'GitHub', href: 'https://github.com/adwaitm1301' },
     { id: 'linkedin', label: 'LinkedIn', href: 'https://www.linkedin.com/in/adwaitm1301/' },
   ]
 
@@ -64,7 +64,7 @@ export default function Navigation() {
         <div className="flex items-center justify-end gap-4">
           {/* Floating Pill Navigation */}
           <motion.div
-            className="relative flex items-center rounded-full px-1 py-1"
+            className="relative flex max-w-full items-center overflow-x-auto rounded-full px-1 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             style={{
               background: 'linear-gradient(135deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0.02) 100%)',
               border: '1px solid rgba(255,255,255,0.1)',
@@ -92,7 +92,7 @@ export default function Navigation() {
                   key={item.id}
                   href={item.href}
                   onMouseEnter={() => setActiveTab(item.id)}
-                  className={`relative px-3.5 py-1.5 text-[13px] font-medium rounded-full transition-colors ${
+                  className={`relative shrink-0 rounded-full px-2.5 py-1.5 text-xs font-medium transition-colors md:px-3.5 md:text-[13px] ${
                     activeTab === item.id
                       ? 'text-accent'
                       : 'text-neutral-400 hover:text-neutral-200'
