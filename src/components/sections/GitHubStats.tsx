@@ -12,15 +12,8 @@ interface GitHubRepo {
   language: string
 }
 
-interface GitHubUser {
-  followers: number
-  publicRepos: number
-  contributions: number
-}
-
 export default function GitHubStats() {
   const [repos, setRepos] = useState<GitHubRepo[]>([])
-  const [userStats, setUserStats] = useState<GitHubUser | null>(null)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
@@ -28,18 +21,6 @@ export default function GitHubStats() {
       try {
         const username = 'adwaitm0106'
 
-        // Fetch user stats
-        const userRes = await fetch(`https://api.github.com/users/${username}`)
-        if (!userRes.ok) throw new Error('Failed to fetch user')
-        const userData: any = await userRes.json()
-
-        setUserStats({
-          followers: userData.followers || 0,
-          publicRepos: userData.public_repos || 0,
-          contributions: userData.public_repos || 0,
-        })
-
-        // Fetch top repos
         const reposRes = await fetch(
           `https://api.github.com/users/${username}/repos?sort=stars&direction=desc&per_page=6`
         )
@@ -47,6 +28,8 @@ export default function GitHubStats() {
         const reposData: any[] = await reposRes.json()
 
         const formattedRepos: GitHubRepo[] = (Array.isArray(reposData) ? reposData : [])
+          // Skip forks and the profile-README repo (name === username): neither is a project.
+          .filter((repo: any) => !repo.fork && repo.name !== username)
           .slice(0, 6)
           .map((repo: any) => ({
             name: repo.name || 'Unknown',
@@ -60,8 +43,7 @@ export default function GitHubStats() {
         setLoading(false)
       } catch (error) {
         console.error('Error fetching GitHub data:', error)
-        // Hide stats rather than showing fake numbers
-        setUserStats(null)
+        // Hide the section rather than showing fake numbers
         setRepos([])
         setLoading(false)
       }
@@ -88,39 +70,9 @@ export default function GitHubStats() {
           </p>
         </Reveal>
 
-        {/* GitHub Stats Overview */}
-        {userStats && !loading && (
-          <Reveal delay={0.1}>
-            <div className="grid grid-cols-3 gap-4 mb-16">
-              {[
-                { label: 'Followers', value: userStats.followers },
-                { label: 'Public Repos', value: userStats.publicRepos },
-                { label: 'Projects', value: userStats.contributions },
-              ].map((stat, idx) => (
-                <motion.div
-                  key={stat.label}
-                  className="border border-neutral-800 rounded-lg p-4 text-center bg-black/50 hover:border-accent/50 transition-colors"
-                  whileHover={{ scale: 1.05 }}
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: idx * 0.05 }}
-                >
-                  <p className="font-display text-3xl font-medium text-accent mb-1">
-                    {stat.value}
-                  </p>
-                  <p className="text-xs text-neutral-400">{stat.label}</p>
-                </motion.div>
-              ))}
-            </div>
-          </Reveal>
-        )}
-
-        {/* Top Repos */}
+        {/* Repos */}
         <Reveal delay={0.2}>
           <div className="space-y-4">
-            <h3 className="font-display text-2xl font-medium text-white mb-6">
-              Top Projects
-            </h3>
             {repos.map((repo, idx) => (
               <motion.a
                 key={repo.name}
