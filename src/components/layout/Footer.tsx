@@ -36,7 +36,7 @@ export default function Footer() {
                 Connect
               </p>
               <a
-                href="https://github.com/adwaitm1301"
+                href="https://github.com/adwaitm0106"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="transition-colors hover:text-accent"

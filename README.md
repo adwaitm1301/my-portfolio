@@ -22,7 +22,7 @@ It has a case study page that goes into the actual architecture and what didn't 
 ## running it locally
 
 ```bash
-git clone https://github.com/adwaitm1301/my-portfolio.git
+git clone https://github.com/adwaitm0106/my-portfolio.git
 cd my-portfolio
 npm install
 npm run dev

@@ -26,7 +26,7 @@ export default function GitHubStats() {
   useEffect(() => {
     const fetchGitHub = async () => {
       try {
-        const username = 'adwaitm1301'
+        const username = 'adwaitm0106'
 
         // Fetch user stats
         const userRes = await fetch(`https://api.github.com/users/${username}`)
@@ -162,7 +162,7 @@ export default function GitHubStats() {
         <Reveal delay={0.3} className="mt-12">
           <div className="text-center">
             <a
-              href="https://github.com/adwaitm1301"
+              href="https://github.com/adwaitm0106"
               target="_blank"
               rel="noopener noreferrer"
               className="inline-block bg-accent hover:bg-accent/90 text-black font-display font-semibold px-8 py-3 rounded-lg transition-all hover:scale-105"
