@@ -11,6 +11,9 @@ node_modules/
 /out/
 next-env.d.ts
 
+# TypeScript build cache
+*.tsbuildinfo
+
 # Production
 /build
 /dist
