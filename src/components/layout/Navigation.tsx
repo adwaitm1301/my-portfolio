@@ -35,7 +35,7 @@ export default function Navigation() {
     { id: 'skills', label: 'Skills', href: '/skills' },
     { id: 'impact', label: 'Impact', href: '/impact' },
     { id: 'case-studies', label: 'Case Studies', href: '/case-studies' },
-    { id: 'github', label: 'GitHub', href: 'https://github.com/adwaitm0106' },
+    { id: 'github', label: 'GitHub', href: 'https://github.com/adwaitm1301' },
     { id: 'linkedin', label: 'LinkedIn', href: 'https://www.linkedin.com/in/adwaitm1301/' },
   ]
 

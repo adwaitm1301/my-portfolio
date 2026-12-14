@@ -41,12 +41,12 @@ export const metadata: Metadata = {
     template: '%s | Adwait M.',
   },
   description:
-    'Undergrad @ BITS Pilani. I build machine learning and deep learning systems, and full-stack products like AntarYatra, an AI-powered mental wellness platform.',
+    'Undergrad @ BITS Pilani. I build machine learning and deep learning systems, and tools like Argue Back, with merged pull requests in Apache Superset and OpenAI Whisper.',
   keywords: [
     'Adwait M',
     'machine learning',
     'deep learning',
-    'AntarYatra',
+    'open source',
     'BITS Pilani',
     'full-stack developer',
     'AI portfolio',

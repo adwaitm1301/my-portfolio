@@ -3,7 +3,7 @@ import { caseStudies } from '@/data/case-studies'
 import { projects } from '@/data/projects'
 
 export async function generateStaticParams() {
-  return projects.map((project) => ({
+  return projects.filter((p) => p.link.startsWith('/work/')).map((project) => ({
     slug: project.id,
   }))
 }

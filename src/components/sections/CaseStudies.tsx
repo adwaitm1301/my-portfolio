@@ -28,7 +28,7 @@ const caseStudies: CaseStudy[] = [
     solution:
       'Built an AI-powered journaling platform that analyzes entries for emotional patterns and returns real-time insights in the language you write in. Automatic language detection across 12+ Indian languages, deployed on auto-scaling infrastructure.',
     results: [
-      'Free for students, still in active development',
+      'Free for students while it ran, now discontinued',
       'AI insights across 12+ Indian languages including Hindi, Tamil, and Bengali',
       'Full stack built solo: AI pipeline, frontend, backend, deployment',
     ],
@@ -36,9 +36,9 @@ const caseStudies: CaseStudy[] = [
       { label: 'Languages', value: '12+' },
       { label: 'Cost to Users', value: 'Free' },
       { label: 'Built By', value: 'One person' },
-      { label: 'Status', value: 'In development' },
+      { label: 'Status', value: 'Discontinued' },
     ],
-    techStack: ['React', 'Node.js', 'MongoDB', 'Redis', 'AWS', 'TensorFlow'],
+    techStack: ['React', 'Node.js', 'PostgreSQL', 'Python', 'Redis'],
     link: '/work/antaryatra',
   },
 ]

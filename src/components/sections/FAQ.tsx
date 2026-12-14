@@ -19,7 +19,7 @@ const FAQS: FAQItem[] = [
   {
     question: 'What projects have you shipped?',
     answer:
-      'AntarYatra, a full-stack AI wellness platform deployed live. The case study breaks down the architecture, trade-offs, and lessons learned building it.',
+      'Argue Back, a Chrome extension that audits AI answers in place. Cooperation Arena, a multi-agent prisoner\u2019s dilemma simulation in plain Java. A client site with a scored self assessment. And AntarYatra, a mental wellness platform I built solo and have since retired. I am also just starting Loophole Finder, which aims to use the Z3 solver to find gaps in LLM-written policy logic.',
   },
   {
     question: 'What is your tech depth?',
@@ -34,7 +34,7 @@ const FAQS: FAQItem[] = [
   {
     question: 'Can I see your code?',
     answer:
-      'GitHub hosts most projects with full source. Case studies break down architecture decisions, technical challenges, and trade-offs. Authentic implementations with real-world constraints.',
+      'All of it is on GitHub at adwaitm1301, including four pull requests merged into projects I did not start: Apache Superset, OpenAI Whisper, ffn and book-to-skill. Each of those links to the pull request, so you can read exactly what changed.',
   },
   {
     question: 'Are you into competitive programming?',
@@ -49,17 +49,17 @@ const FAQS: FAQItem[] = [
   {
     question: 'What made you interested in ML?',
     answer:
-      'It is the rare field where you cannot fool yourself. A model either generalizes on data it has never seen or it does not, and the metrics tell you which. Building AntarYatra taught me that the interesting problems are not the architecture, they are the messy parts: data quality, evaluation, and making it work outside a notebook.',
+      'It is the rare field where you cannot fool yourself. A model either generalizes on data it has never seen or it does not, and the metrics tell you which. Building AntarYatra taught me that the interesting problems are not the architecture, they are the messy parts: data quality, evaluation, and making it work outside a notebook. Loophole Finder, which I am starting now, comes from the same instinct: making what an LLM writes hold up to a solver.',
   },
   {
     question: 'How do I connect with you?',
     answer:
-      'Email or Calendly. Respond within 24 hours. Interested in internships, collaborations, technical discussions, or just talking about interesting CS/systems problems.',
+      'Email or Calendly. Respond within 24 hours. Interested in research-focused internships, open source collaboration, or just talking about interesting CS and ML problems.',
   },
   {
     question: 'What internships are you looking for?',
     answer:
-      'Machine learning and deep learning roles, ML engineering, or backend and full-stack work that touches applied AI. Seeking positions with meaningful project ownership. Drawn to teams solving challenging technical problems.',
+      'Research-focused ML and software internships. I graduate in 2029, so I am looking for work where I can go deep on a hard problem rather than pick up small tickets. Based in Mumbai, happy to work remotely.',
   },
   {
     question: 'What do you want to build long-term?',

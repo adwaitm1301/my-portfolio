@@ -19,10 +19,10 @@ export default function GitHubStats() {
   useEffect(() => {
     const fetchGitHub = async () => {
       try {
-        const username = 'adwaitm0106'
+        const username = 'adwaitm1301'
 
         const reposRes = await fetch(
-          `https://api.github.com/users/${username}/repos?sort=stars&direction=desc&per_page=6`
+          `https://api.github.com/users/${username}/repos?sort=pushed&per_page=100`
         )
         if (!reposRes.ok) throw new Error('Failed to fetch repos')
         const reposData: any[] = await reposRes.json()
@@ -62,7 +62,7 @@ export default function GitHubStats() {
         <Reveal>
           <div className="flex items-center gap-3 mb-4">
             <h2 className="font-display text-5xl font-normal tracking-[-0.04em] md:text-7xl">
-              Open Source
+              Repositories
             </h2>
           </div>
           <p className="mb-16 font-serif italic text-lg text-neutral-400">
@@ -114,7 +114,7 @@ export default function GitHubStats() {
         <Reveal delay={0.3} className="mt-12">
           <div className="text-center">
             <a
-              href="https://github.com/adwaitm0106"
+              href="https://github.com/adwaitm1301"
               target="_blank"
               rel="noopener noreferrer"
               className="inline-block bg-accent hover:bg-accent/90 text-black font-display font-semibold px-8 py-3 rounded-lg transition-all hover:scale-105"

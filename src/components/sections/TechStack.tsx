@@ -3,15 +3,15 @@ import Reveal from '@/components/shared/Reveal'
 const techCategories = [
   {
     category: 'Languages',
-    items: ['Python', 'TypeScript', 'JavaScript', 'SQL'],
+    items: ['Python', 'C++', 'Java', 'TypeScript', 'JavaScript', 'SQL'],
   },
   {
     category: 'AI & ML',
-    items: ['PyTorch', 'Hugging Face', 'Scikit-learn', 'NumPy', 'Pandas'],
+    items: ['PyTorch', 'Z3', 'Hugging Face', 'Scikit-learn', 'NumPy', 'Pandas'],
   },
   {
     category: 'Backend',
-    items: ['Node.js', 'Express', 'FastAPI', 'MongoDB', 'Redis', 'PostgreSQL'],
+    items: ['Node.js', 'Express', 'FastAPI', 'PostgreSQL', 'Redis'],
   },
   {
     category: 'Frontend',

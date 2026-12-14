@@ -4,11 +4,13 @@ This is my personal site. Built it to actually show what I've been working on in
 
 ## what's on it
 
-One project lives here right now:
+- **Argue Back**: a Chrome extension that takes an AI answer apart in place.
+- **Cooperation Arena**: a multi-agent prisoner's dilemma simulation in plain Java.
+- **1NE Level Up**: a coaching website with a self assessment and report.
+- **AntarYatra**: a wellness platform I built end to end. Now discontinued.
+- **Loophole Finder**: just started, no results yet.
 
-- **AntarYatra**: a wellness platform I built end to end, journaling and mood tracking with an AI layer that reads across a bunch of Indian languages like Hindi, Tamil, and Bengali.
-
-It has a case study page that goes into the actual architecture and what didn't work the first time.
+Plus the pull requests I've had merged into Apache Superset, OpenAI Whisper, ffn and book-to-skill.
 
 ## stack
 
@@ -22,7 +24,7 @@ It has a case study page that goes into the actual architecture and what didn't 
 ## running it locally
 
 ```bash
-git clone https://github.com/adwaitm0106/my-portfolio.git
+git clone https://github.com/adwaitm1301/my-portfolio.git
 cd my-portfolio
 npm install
 npm run dev

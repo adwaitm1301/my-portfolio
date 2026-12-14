@@ -15,7 +15,7 @@ export interface CaseStudy {
   results: string
   timeline: string
   role: string
-  status: 'Completed' | 'Live' | 'In Development'
+  status: 'Completed' | 'Live' | 'In Development' | 'Discontinued'
   link?: string
 }
 
@@ -36,7 +36,7 @@ export const caseStudies: Record<string, CaseStudy> = {
 
       On the frontend, I built a React app that feels calm and minimal. No overwhelming dashboards. Just journaling with AI guided prompts that help you actually dig into what you\'re feeling. Real time mood tracking using emojis that then let you be more detailed. An analytics view showing patterns over time so you can see that you\'re more anxious on Mondays or that exercise actually helps.
 
-      The backend runs on Node and Express with MongoDB storing all the journals. Redis caches common queries so it stays fast. For authentication I used JWT with encrypted sessions so it\'s secure.
+      The backend runs on Node and Express with PostgreSQL storing all the journals. Redis caches common queries so it stays fast. For authentication I used JWT with encrypted sessions so it\'s secure.
 
       The AI engine is the real magic. I built it on top of open source language models but fine tuned it to understand emotional nuance. The system analyzes your journal entries to detect emotions, then looks for patterns. It tells you things like you mention anxiety 40% more on Mondays, or your mood improves noticeably after you exercise. For the community side, I anonymize everything so people can share safely with others.
 
@@ -46,13 +46,13 @@ export const caseStudies: Record<string, CaseStudy> = {
       { metric: 'Languages', value: '12+ Indian languages with automatic detection' },
       { metric: 'Cost to Students', value: 'Free, therapy-adjacent support without the price tag' },
       { metric: 'Privacy', value: 'End-to-end encrypted, anonymized community, no data selling' },
-      { metric: 'Status', value: 'In active development' },
+      { metric: 'Status', value: 'Discontinued' },
     ],
     techStack: [
       'React',
       'TypeScript',
       'Node.js and Express',
-      'MongoDB',
+      'PostgreSQL',
       'Redis',
       'Python for AI backend',
       'Hugging Face Transformers',
@@ -79,13 +79,13 @@ export const caseStudies: Record<string, CaseStudy> = {
       'User feedback drives design. The best features came from things students actually asked for.',
     ],
     results: `
-      AntarYatra is my most ambitious build so far and it is still a work in progress. The goal is simple: help students actually understand their own patterns instead of just venting into a void.
+      AntarYatra was my most ambitious build, and I have since retired it. The goal was simple: help students actually understand their own patterns instead of just venting into a void. I designed it, built it, deployed it and grew it on my own.
 
       Most importantly, it starts conversations about mental health in a space where students often feel like they can\'t talk about this stuff. Building an app that analyzes emotion in Hindi or Tamil as naturally as English was the hardest and most rewarding part. Direct translation misses emotional nuance, so the AI had to be built for each language, not just translated into it.
     `,
-    timeline: '4 months from planning through development to launch',
+    timeline: '4 months from planning through development to launch. Since retired',
     role: 'Full stack engineer, AI specialist, and product lead',
-    status: 'In Development',
-    link: 'https://antaryatra-in.vercel.app',
+    status: 'Discontinued',
+    
   },
 }

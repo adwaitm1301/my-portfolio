@@ -4,13 +4,13 @@ const expertiseAreas = [
   {
     title: 'AI & Machine Learning',
     description:
-      'I build neural networks that actually learn. Most of my work so far is in NLP, specifically emotion detection across multiple Indian languages, where direct translation loses the nuance the model needs. Training pipelines, evaluation, and getting a model out of a notebook and into something people can use.',
+      'I build neural networks that actually learn. My work so far runs from emotion analysis across Indian languages to tooling that checks how much of an LLM answer is actually known. Training pipelines, evaluation, and getting a model out of a notebook and into something people can use.',
     focus: ['Neural Networks', 'Deep Learning', 'NLP', 'Model Training', 'Model Optimization'],
   },
   {
     title: 'Full-Stack Product Development',
     description:
-      'I ship products end-to-end. AntarYatra went from an idea to a deployed platform I am still actively building on. I handle architecture decisions, performance trade-offs, and actually think about user experience. React to databases to deployment, I know the whole chain.',
+      'I ship products end-to-end. AntarYatra went from an idea to a deployed platform that I ran myself before retiring it. I handle architecture decisions, performance trade-offs, and actually think about user experience. React to databases to deployment, I know the whole chain.',
     focus: ['System Design', 'Performance', 'Scalability', 'DevOps', 'User Experience'],
   },
 ]

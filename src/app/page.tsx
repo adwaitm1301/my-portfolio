@@ -1,6 +1,7 @@
 import Hero from '@/components/sections/Hero'
 import About from '@/components/sections/About'
 import FeaturedWork from '@/components/sections/FeaturedWork'
+import OpenSource from '@/components/sections/OpenSource'
 import CaseStudiesPreview from '@/components/sections/CaseStudiesPreview'
 import Philosophy from '@/components/sections/Philosophy'
 import FAQ from '@/components/sections/FAQ'
@@ -11,6 +12,7 @@ export default function Home() {
       <Hero />
       <About />
       <FeaturedWork />
+      <OpenSource />
       <CaseStudiesPreview />
       <Philosophy />
       <FAQ />

@@ -2,24 +2,19 @@ import Reveal from '@/components/shared/Reveal'
 
 const metrics = [
   {
-    number: '1',
-    label: 'Product Built',
-    context: 'AntarYatra, built end-to-end and still evolving',
+    number: '4',
+    label: 'Merged Pull Requests',
+    context: 'Into Apache Superset, OpenAI Whisper, ffn and book-to-skill. Three of the four came with tests',
   },
   {
-    number: '12+',
-    label: 'Languages Supported',
-    context: "AntarYatra's AI analyzes journals across Indian languages including Hindi, Tamil, and Bengali",
+    number: '4',
+    label: 'Projects Built',
+    context: 'A Chrome extension, a Java multi-agent arena, a coaching website, and AntarYatra (now retired)',
   },
   {
-    number: '$0',
-    label: 'Cost to Users',
-    context: 'Free, accessible tools in spaces where commercial platforms charge thousands per month',
-  },
-  {
-    number: '100%',
-    label: 'Built Solo',
-    context: 'Architecture, ML, frontend, backend, deployment. Every layer of the project',
+    number: '2029',
+    label: 'Graduating',
+    context: 'CS undergrad at BITS Pilani, looking for research-focused ML and software internships',
   },
 ]
 

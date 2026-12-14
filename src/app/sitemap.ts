@@ -13,7 +13,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     })
   )
 
-  const workPages = projects.map((project) => ({
+  const workPages = projects.filter((p) => p.link.startsWith('/work/')).map((project) => ({
     url: `${siteUrl}/work/${project.id}`,
     lastModified: new Date(),
     changeFrequency: 'monthly' as const,

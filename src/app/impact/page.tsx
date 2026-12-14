@@ -6,7 +6,7 @@ import GitHubStats from '@/components/sections/GitHubStats'
 export const metadata: Metadata = {
   title: 'Impact & Proof',
   description:
-    'Verifiable outcomes from AntarYatra, plus live GitHub activity.',
+    'Merged open source pull requests, projects, and live GitHub activity.',
 }
 
 export default function ImpactPage() {
