@@ -23,10 +23,10 @@ export default function Home() {
           <div className="text-center space-y-8">
             <div>
               <h2 className="font-display text-3xl md:text-4xl font-medium mb-4">
-                Ready to build something?
+                Looking for research-focused ML internships
               </h2>
               <p className="text-neutral-400 max-w-2xl mx-auto">
-                Let's talk about your project, idea, or opportunity.
+                I graduate in 2029 and want to spend a summer going deep on a hard problem. If you are hiring, or just want to talk about ML, I would like to hear from you.
               </p>
             </div>
 
@@ -37,7 +37,7 @@ export default function Home() {
                 rel="noopener noreferrer"
                 className="inline-block bg-accent hover:bg-accent/90 text-black font-display font-semibold px-8 py-3 rounded-lg transition-all hover:scale-105"
               >
-                Schedule a Call →
+                Book a Call →
               </a>
               <a
                 href="mailto:adwait.m.1301@gmail.com"

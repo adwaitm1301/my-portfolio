@@ -52,6 +52,19 @@ export default function Hero() {
           <LetterReveal text="Undergrad @ BITS Pilani." delay={1.0} stagger={0.012} />
         </p>
 
+        <motion.a
+          href="#open-source"
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, delay: 1.6 }}
+          className="mt-6 inline-flex flex-wrap items-center gap-x-3 gap-y-1 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-neutral-300 backdrop-blur-xl transition-colors hover:border-accent/50 hover:text-white"
+        >
+          <span className="font-medium text-accent">4 merged PRs</span>
+          <span className="text-neutral-500">in</span>
+          <span>Apache Superset, OpenAI Whisper, ffn and book-to-skill</span>
+          <span aria-hidden>&darr;</span>
+        </motion.a>
+
         {/* Hero image: transparent cutout with parallax over animated background */}
         <motion.div
           ref={imageWrapRef}
@@ -65,7 +78,7 @@ export default function Hero() {
             className="aspect-[3/2] w-full origin-center"
           >
             <motion.img
-              src="/images/hero.png"
+              src="/images/hero.webp"
               alt="Adwait M."
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
