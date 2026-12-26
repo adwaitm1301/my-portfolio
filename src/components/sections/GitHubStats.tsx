@@ -92,7 +92,7 @@ export default function GitHubStats() {
                         {repo.name}
                       </h4>
                       {repo.stars > 0 && (
-                        <span className="text-xs bg-accent/20 text-accent px-2 py-1 rounded">
+                        <span className="text-sm bg-accent/20 text-accent px-2 py-1 rounded">
                           ⭐ {repo.stars}
                         </span>
                       )}
@@ -101,7 +101,7 @@ export default function GitHubStats() {
                       {repo.description}
                     </p>
                   </div>
-                  <span className="text-xs text-neutral-500 whitespace-nowrap ml-4">
+                  <span className="text-sm text-neutral-400 whitespace-nowrap ml-4">
                     {repo.language}
                   </span>
                 </div>

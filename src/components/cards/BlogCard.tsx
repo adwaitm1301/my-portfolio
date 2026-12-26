@@ -11,9 +11,9 @@ export default function BlogCard({ post }: BlogCardProps) {
       <div className="mb-4 flex items-center justify-between text-sm text-neutral-400">
         <div>
           <p className="font-display font-medium text-white">{post.author}</p>
-          <p className="text-xs">CS Student, BITS Pilani</p>
+          <p className="text-sm">CS Student, BITS Pilani</p>
         </div>
-        <p className="text-xs">{post.date}</p>
+        <p className="text-sm">{post.date}</p>
       </div>
       <div className="overflow-hidden">
         <img

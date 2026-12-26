@@ -2,6 +2,15 @@ import { Project } from '@/lib/types'
 
 export const projects: Project[] = [
   {
+    id: 'loophole-finder',
+    title: 'Loophole Finder',
+    description:
+      'When a language model turns a written policy into logic, it often allows things the policy forbids. This finds those gaps with the Z3 solver and closes them. In the first experiment it removed every loophole in two of three airline rules. The third was too strict rather than too loose, which it cannot fix yet.',
+    link: 'https://github.com/adwaitm1301/loophole-finder',
+    tags: ['Python', 'Z3', 'Formal Methods', 'Local LLMs'],
+    status: 'Research, first results',
+  },
+  {
     id: 'argue-back',
     title: 'Argue Back',
     description:
@@ -9,15 +18,6 @@ export const projects: Project[] = [
     link: 'https://argue-back.vercel.app',
     tags: ['TypeScript', 'Chrome Extension', 'LLM'],
     status: 'Live',
-  },
-  {
-    id: 'loophole-finder',
-    title: 'Loophole Finder',
-    description:
-      'A research project I have just started, on finding gaps in LLM-written policy logic with the Z3 solver. The plan: Z3 proposes cases the formal policy allows, an LLM judge checks them against the English rule. No results yet.',
-    link: 'https://github.com/adwaitm1301/loophole-finder',
-    tags: ['Python', 'Z3', 'Formal Methods', 'Research'],
-    status: 'Just started',
   },
   {
     id: 'cooperation-arena',
@@ -41,7 +41,6 @@ export const projects: Project[] = [
     title: 'AntarYatra',
     description:
       'Mental wellness and journaling platform for students, with emotional insights across 12+ Indian languages. Designed, built, deployed and grown solo. Now discontinued.',
-    link: '/work/antaryatra',
     tags: ['Full-Stack', 'NLP', 'Platform'],
     status: 'Discontinued',
   },

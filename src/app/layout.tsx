@@ -4,14 +4,11 @@ import { Funnel_Display, Playfair_Display, Rethink_Sans } from 'next/font/google
 import { Analytics } from '@vercel/analytics/next'
 import { SpeedInsights } from '@vercel/speed-insights/next'
 import '@/styles/globals.css'
-import { PixelPattern } from '@/components/shared/PixelPattern'
 import Navigation from '@/components/layout/Navigation'
 import Footer from '@/components/layout/Footer'
-import WorldClock from '@/components/shared/WorldClock'
-import CursorPet from '@/components/shared/CursorPet'
-import PagePreloader from '@/components/shared/PagePreloader'
 import CommandPalette from '@/components/shared/CommandPalette'
 import EasterEggs from '@/components/shared/EasterEggs'
+import SiteChrome from '@/components/shared/SiteChrome'
 
 const funnel = Funnel_Display({
   subsets: ['latin'],
@@ -85,29 +82,17 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body
-        className={`${funnel.variable} ${playfair.variable} ${rethink.variable} bg-black text-white antialiased`}
+        className={`${funnel.variable} ${playfair.variable} ${rethink.variable} text-white antialiased`}
       >
-        <PagePreloader />
-        <PixelPattern />
+        <SiteChrome>
         <Navigation />
+        </SiteChrome>
         <main>{children}</main>
+        <SiteChrome>
         <Footer />
-        <div className="hidden md:block fixed right-4 z-50" style={{ top: 'calc(50% - 72px)' }}>
-          <WorldClock
-            hour12={false}
-            showMinutes={true}
-            showSeconds={true}
-            showLabel={true}
-            separator="  ·  "
-            color="rgba(255,255,255,0.45)"
-            labelColor="rgba(255,255,255,0.2)"
-            className="font-display font-normal text-xl tracking-[-0.02em]"
-            style={{ lineHeight: '1em' }}
-          />
-        </div>
-        <CursorPet />
         <CommandPalette />
         <EasterEggs />
+        </SiteChrome>
         <Analytics />
         <SpeedInsights />
 

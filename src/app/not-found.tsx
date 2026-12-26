@@ -82,7 +82,7 @@ export default function NotFound() {
         <p className="font-serif text-2xl italic text-neutral-300 md:text-3xl">
           This one didn&apos;t converge.
         </p>
-        <p className="mt-3 text-sm text-neutral-500 md:text-base">
+        <p className="mt-3 text-sm text-neutral-400 md:text-base">
           The page you&apos;re looking for isn&apos;t here.
           <br className="hidden md:block" />
           Everything that does exist is one click away.
@@ -103,7 +103,7 @@ export default function NotFound() {
           Back to home
         </Link>
         <Link
-          href="/case-studies"
+          href="/#work"
           className="inline-block rounded-lg border border-neutral-600 px-8 py-3 font-display font-semibold text-neutral-300 transition-all hover:border-accent hover:text-accent"
         >
           See my work
@@ -115,7 +115,7 @@ export default function NotFound() {
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.6, delay: 1.1 }}
-        className="mt-12 text-xs text-neutral-600"
+        className="mt-12 text-sm text-neutral-400"
       >
         or press{' '}
         <kbd className="rounded border border-white/10 bg-white/5 px-1.5 py-0.5 text-neutral-400">Ctrl</kbd>{' '}

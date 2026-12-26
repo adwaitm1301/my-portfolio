@@ -54,47 +54,35 @@ const contributions: Contribution[] = [
 
 export default function OpenSource() {
   return (
-    <section id="open-source" className="px-5 py-24 md:px-10 md:py-36">
-      <div className="mx-auto max-w-5xl">
+    <section id="open-source" className="bg-[#8fd0a8] px-[clamp(20px,3.4vw,56px)] py-24 text-[#16131c] md:py-36">
+      <div className="w-full">
         <Reveal>
-          <h2 className="mb-4 font-display text-5xl font-normal tracking-[-0.04em] md:text-7xl">
-            Open Source
-          </h2>
-          <p className="mb-16 font-serif italic text-lg text-neutral-400">
+          <h2 className="h-title font-display">Open source</h2>
+          <p className="mt-4 text-lg md:text-xl">
             Merged into projects I did not start. Every link goes to the pull request.
           </p>
         </Reveal>
 
-        <div className="space-y-4">
-          {contributions.map((c, idx) => (
-            <Reveal key={c.pr} delay={idx * 0.06}>
-              <a
-                href={c.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="group block rounded-xl border border-neutral-800 bg-black/40 p-6 transition-colors hover:border-accent/50 hover:bg-black/60"
-              >
-                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                  <h3 className="font-display text-lg font-medium text-white transition-colors group-hover:text-accent md:text-xl">
-                    {c.repo}
-                  </h3>
-                  {c.stars && (
-                    <span className="text-xs text-neutral-500">{c.stars} stars</span>
-                  )}
-                  <span className="ml-auto font-mono text-xs text-neutral-500">
-                    #{c.pr} &middot; merged {c.merged}
-                  </span>
-                </div>
-                <p className="mt-3 max-w-3xl text-sm leading-relaxed text-neutral-400">
-                  {c.summary}
+        <div className="mt-10 border-t-2 border-[#16131c]">
+          {contributions.map((c) => (
+            <a
+              key={c.pr}
+              href={c.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="grid gap-x-10 gap-y-2 border-b-2 border-[#16131c] py-6 text-[#16131c] transition-colors hover:bg-[#16131c] hover:text-[#fff5e2] md:grid-cols-[2fr_3fr] md:px-4"
+            >
+              <div>
+                <h3 className="font-display text-2xl font-medium tracking-[-0.03em] md:text-3xl">{c.repo}</h3>
+                <p className="mt-1 text-base">
+                  {c.stars} stars, merged {c.merged}
                 </p>
-                {c.coAuthored && (
-                  <p className="mt-2 text-xs text-neutral-600">
-                    Co-authored; landed by a maintainer.
-                  </p>
-                )}
-              </a>
-            </Reveal>
+              </div>
+              <p className="max-w-2xl text-lg leading-relaxed">
+                {c.summary}
+                {c.coAuthored && ' Co-authored, and landed by a maintainer.'}
+              </p>
+            </a>
           ))}
         </div>
       </div>

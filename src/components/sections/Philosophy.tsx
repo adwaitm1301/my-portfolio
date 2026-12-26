@@ -61,7 +61,7 @@ export default function Philosophy() {
                   <p className="font-display font-medium text-white mb-1">
                     {principle.label}
                   </p>
-                  <p className="text-xs text-neutral-400">{principle.desc}</p>
+                  <p className="text-sm text-neutral-400">{principle.desc}</p>
                 </motion.div>
               ))}
             </div>

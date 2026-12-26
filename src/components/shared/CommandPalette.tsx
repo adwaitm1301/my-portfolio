@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
+import { projects } from '@/data/projects'
 
 interface CommandItem {
   id: string
@@ -45,10 +46,10 @@ const LinkIcon = (
 
 const COMMANDS: CommandItem[] = [
   { id: 'home', label: 'Home', hint: '/', section: 'Pages', icon: PageIcon, perform: (r) => r.push('/') },
-  { id: 'skills', label: 'Skills & Expertise', hint: '/skills', section: 'Pages', icon: PageIcon, perform: (r) => r.push('/skills') },
   { id: 'impact', label: 'Impact & Proof', hint: '/impact', section: 'Pages', icon: PageIcon, perform: (r) => r.push('/impact') },
-  { id: 'case-studies', label: 'Case Studies', hint: '/case-studies', section: 'Pages', icon: PageIcon, perform: (r) => r.push('/case-studies') },
-  { id: 'p-antaryatra', label: 'AntarYatra', hint: 'Project deep dive', section: 'Projects', icon: ProjectIcon, perform: (r) => r.push('/work/antaryatra') },
+  ...projects
+    .filter((p) => p.link)
+    .map((p): CommandItem => ({ id: p.id, label: p.title, hint: p.link!.replace('https://', ''), section: 'Projects', icon: ProjectIcon, perform: () => window.open(p.link, '_blank') })),
   {
     id: 'copy-email', label: 'Copy Email Address', hint: 'adwait.m.1301@gmail.com', section: 'Actions', icon: MailIcon,
     perform: () => { navigator.clipboard.writeText('adwait.m.1301@gmail.com') },

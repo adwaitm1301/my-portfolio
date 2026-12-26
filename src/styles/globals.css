@@ -1,41 +1,14 @@
 @import "tailwindcss";
 
-/* Hide default cursor globally - custom cursor will replace it */
-* {
-  cursor: none !important;
-}
-
-input,
-textarea,
-select,
-[contenteditable="true"] {
-  cursor: text !important;
-}
-
-button,
-button *,
-a,
-a *,
-[role="button"],
-[role="button"] *,
-[onclick],
-[onclick] *,
-.clickable,
-.clickable *,
-[data-clickable],
-[data-clickable] *,
-input[type="button"],
-input[type="submit"],
-input[type="reset"],
-label[for],
-label[for] * {
-  cursor: pointer !important;
+button:not(:disabled),
+[role="button"] {
+  cursor: pointer;
 }
 
 @theme {
-  --color-accent: #0dff00;
-  --color-accent-red: #ff1f00;
-  --color-surface: #121212;
+  --color-accent: #ff7a4f;
+  --color-accent-red: #ffb040;
+  --color-surface: #241f2e;
 }
 
 @theme inline {
@@ -50,7 +23,7 @@ html {
 }
 
 body {
-  background-color: #000000;
+  background-color: #16131c;
   color: #ffffff;
   font-family: var(--font-rethink), sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -58,7 +31,7 @@ body {
 }
 
 ::selection {
-  background: #0dff00;
+  background: #ff7a4f;
   color: #000;
 }
 
@@ -71,7 +44,7 @@ a {
 }
 
 a:hover {
-  color: #0dff00;
+  color: #ff7a4f;
 }
 
 /* Underline on hover for body links (plain text links only — never button-styled links) */
@@ -81,7 +54,7 @@ body a:not([class*="btn"]):not([class*="button"]):not([class*="nav"]):not([class
 }
 
 body a:not([class*="btn"]):not([class*="button"]):not([class*="nav"]):not([class*="chip"]):not([class*="border"]):not([class*="bg-"]):hover {
-  border-bottom-color: #0dff00;
+  border-bottom-color: #ff7a4f;
 }
 
 /* Infinite blog ticker (matches live site's auto-scrolling card carousel) */

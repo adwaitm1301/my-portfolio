@@ -1,0 +1,280 @@
+'use client'
+
+import { useEffect, useRef, useState } from 'react'
+import { stops } from '../shared/stops'
+import { Bar, Card, Pedals } from '../shared/Shell'
+import { AVENUES, coast, DRIVE, EAST, FARES, LINK, NORTH, SOUTH, STREETS, marine } from './city'
+import type { DriveScene, View } from './scene'
+
+const FINISH = 7
+const color = (id: number) => FARES.find((f) => f.id === id)?.color ?? '#ff6f4a'
+
+export default function DriveGame() {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const map = useRef<HTMLCanvasElement>(null)
+  const arrow = useRef<HTMLElement>(null)
+  const label = useRef<HTMLElement>(null)
+  const far = useRef<HTMLElement>(null)
+  const speed = useRef<HTMLElement>(null)
+  const clock = useRef<HTMLElement>(null)
+  const game = useRef<DriveScene | null>(null)
+  const viewRef = useRef<View | null>(null)
+  const [view, setView] = useState<View>({ phase: 'intro', done: [], fare: null, card: null, task: '' })
+  const [line, setLine] = useState({ text: '', n: 0 })
+  const [end, setEnd] = useState(false)
+  const [muted, setMuted] = useState(false)
+  const [state, setState] = useState<'loading' | 'ready' | 'broken'>('loading')
+
+  useEffect(() => {
+    let dead = false
+    const base = drawMap()
+    const put = (el: HTMLElement | null, text: string) => {
+      if (el && el.textContent !== text) el.textContent = text
+    }
+    Promise.all([import('./scene'), import('../shared/look').then((m) => m.Look.load(true))])
+      .then(([{ DriveScene }, look]) => {
+        if (dead || !canvas.current) return look.dispose()
+        const font = getComputedStyle(document.body).getPropertyValue('--font-funnel') || 'sans-serif'
+        game.current = new DriveScene(
+          canvas.current,
+          look,
+          font,
+          {
+            view: (v) => {
+              viewRef.current = v
+              setView(v)
+            },
+            say: (text) => setLine((l) => ({ text, n: l.n + 1 })),
+            frame: (f) => {
+              if (arrow.current) {
+                arrow.current.toggleAttribute('data-off', f.angle === null)
+                arrow.current.style.transform = `rotate(${f.angle ?? 0}rad)`
+              }
+              put(label.current, f.target)
+              put(far.current, f.angle === null ? '' : `${f.far} m`)
+              put(speed.current, String(f.speed))
+              put(clock.current, f.clock)
+              if (map.current) moveMap(map.current, base, f, viewRef.current)
+            },
+          },
+          matchMedia('(prefers-reduced-motion: reduce)').matches,
+        )
+        setState('ready')
+      })
+      .catch(() => !dead && setState('broken'))
+    return () => {
+      dead = true
+      game.current?.dispose()
+      game.current = null
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!line.text) return
+    const t = setTimeout(() => setLine((l) => ({ ...l, text: '' })), 3500 + line.text.length * 45)
+    return () => clearTimeout(t)
+  }, [line])
+
+  const { phase, done } = view
+  const left = FARES.filter((f) => !done.includes(f.id))
+  const card = phase === 'card' ? stops[end ? FINISH : view.card!] : null
+  const go = () => {
+    if (!end && !left.length) return setEnd(true)
+    setEnd(false)
+    game.current?.resume()
+  }
+
+  return (
+    <div className="play">
+      <canvas ref={canvas} aria-label="A small Mumbai at sunset, seen from behind a black and yellow taxi" />
+
+      {phase === 'intro' && (
+        <div className="p-intro">
+          <Bar here="/journey/drive" />
+          <div>
+            <h1>Six fares before dark</h1>
+            <p>
+              Drive a black and yellow taxi around a small Mumbai. Every passenger is something I built, and each one wants a
+              different kind of ride.
+            </p>
+            {state === 'broken' ? (
+              <p>This browser can’t run 3D graphics. Fool the AI works without it.</p>
+            ) : (
+              <button type="button" className="p-btn" disabled={state === 'loading'} onClick={() => game.current?.start()}>
+                {state === 'loading' ? 'Opening the roads' : 'Start the meter'}
+              </button>
+            )}
+            <small>WASD or arrows to drive, Space to drift, H to honk, R if you get stuck.</small>
+          </div>
+        </div>
+      )}
+
+      {phase === 'drive' && (
+        <>
+          <Bar here="/journey/drive" />
+          <div className="c-goal">
+            <i ref={arrow} aria-hidden>
+              <svg viewBox="0 0 24 24" width="30" height="30">
+                <path d="M3 4l19 8-19 8 5-8z" fill="currentColor" />
+              </svg>
+            </i>
+            <p>
+              <b>{view.task || (left.length ? 'Find your next fare' : 'All six done')}</b>
+              <span>
+                <span ref={label} /> <span ref={far} /> <strong ref={clock} />
+              </span>
+            </p>
+          </div>
+          <div className="c-side">
+            {view.fare ? (
+              <button type="button" onClick={() => game.current?.read(view.fare!)}>
+                Skip the ride
+              </button>
+            ) : (
+              left.length > 0 && (
+                <button type="button" onClick={() => game.current?.goTo(left[0].id)}>
+                  Take me to {stops[left[0].id].name}
+                </button>
+              )
+            )}
+            <button
+              type="button"
+              aria-pressed={muted}
+              onClick={() => {
+                if (game.current) game.current.sound.muted = !muted
+                setMuted(!muted)
+              }}
+            >
+              {muted ? 'Sound off' : 'Sound on'}
+            </button>
+          </div>
+          <canvas ref={map} className="c-map" width={360} height={360} aria-hidden />
+          <p className="c-speed">
+            <b ref={speed}>0</b> km/h
+          </p>
+          <Pedals wheel={() => game.current?.wheel} />
+        </>
+      )}
+
+      {phase !== 'intro' && (
+        <div className="c-fares" role="group" aria-label={`${done.length} of 6 fares done`}>
+          <span>{done.length} of 6</span>
+          {FARES.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              title={stops[f.id].name}
+              aria-label={done.includes(f.id) ? `Read about ${stops[f.id].name} again` : `Drive to ${stops[f.id].name}`}
+              style={done.includes(f.id) ? { background: f.color } : undefined}
+              onClick={() => {
+                setEnd(false)
+                if (done.includes(f.id)) game.current?.read(f.id)
+                else {
+                  if (phase === 'card') game.current?.resume()
+                  game.current?.goTo(f.id)
+                }
+              }}
+            />
+          ))}
+        </div>
+      )}
+
+      <p className="c-says" role="status" key={line.n} data-on={(phase === 'drive' && line.text) || undefined}>
+        {line.text}
+      </p>
+
+      {card && (
+        <Card key={card.name} color={end ? '#ff6f4a' : color(view.card!)} over={end ? 'Six out of six' : 'Fare paid'} title={end ? 'Last stop' : card.title}>
+          <p>
+            {end
+              ? 'That’s everything I’ve built so far. I graduate in 2029, and I’m looking for research-focused ML internships.'
+              : card.body}
+          </p>
+          <div className="p-links">
+            {card.links?.map((l) => (
+              <a key={l.href} href={l.href} className="p-btn-link" target="_blank" rel="noopener noreferrer">
+                {l.label}
+              </a>
+            ))}
+          </div>
+          <div className="p-links">
+            <button type="button" className="p-btn" autoFocus onClick={go}>
+              {end ? 'Keep driving' : left.length ? `Next fare, ${left.length} left` : 'Finish the shift'}
+            </button>
+          </div>
+        </Card>
+      )}
+    </div>
+  )
+}
+
+const SCALE = 2
+const PAD = 130
+const at = (x: number, z: number): [number, number] => [(x + PAD) * SCALE, (z - NORTH + 20) * SCALE]
+
+/** The whole city, drawn once. */
+function drawMap() {
+  const cv = document.createElement('canvas')
+  cv.width = (EAST + PAD + 20) * SCALE
+  cv.height = (SOUTH - NORTH + 40) * SCALE
+  const g = cv.getContext('2d')!
+  g.fillStyle = '#5f6fb5'
+  g.fillRect(0, 0, cv.width, cv.height)
+  g.fillStyle = '#cdb6b6'
+  g.beginPath()
+  for (let z = NORTH; z <= SOUTH; z += 4) g.lineTo(...at(coast(z), z))
+  g.lineTo(...at(EAST, SOUTH))
+  g.lineTo(...at(EAST, NORTH))
+  g.fill()
+  g.strokeStyle = '#3a3247'
+  g.lineJoin = 'round'
+  const line = (p: { x: number; z: number }[], w: number) => {
+    g.lineWidth = w * SCALE
+    g.beginPath()
+    for (const k of p) g.lineTo(...at(k.x, k.z))
+    g.stroke()
+  }
+  for (const z of STREETS) line([{ x: marine(z), z }, { x: 205, z }], 12)
+  for (const x of AVENUES) line([{ x, z: -241 }, { x, z: 211 }], 14)
+  line(DRIVE, 14)
+  line(LINK, 14)
+  return cv
+}
+
+function moveMap(cv: HTMLCanvasElement, base: HTMLCanvasElement, f: { x: number; z: number; a: number }, v: View | null) {
+  const g = cv.getContext('2d')
+  if (!g) return
+  const half = cv.width / 2
+  const [cx, cz] = at(f.x, f.z)
+  g.fillStyle = '#5f6fb5'
+  g.fillRect(0, 0, cv.width, cv.height)
+  g.drawImage(base, half - cx, half - cz)
+  if (!v?.fare)
+    for (const k of FARES) {
+      if (v?.done.includes(k.id)) continue
+      const [x, z] = at(k.at.x, k.at.z)
+      g.fillStyle = k.color
+      g.strokeStyle = '#16131c'
+      g.lineWidth = 4
+      g.beginPath()
+      // off the edge? show it on the rim
+      g.arc(Math.max(16, Math.min(cv.width - 16, half + x - cx)), Math.max(16, Math.min(cv.width - 16, half + z - cz)), 11, 0, 7)
+      g.fill()
+      g.stroke()
+    }
+  g.save()
+  g.translate(half, half)
+  g.rotate(f.a)
+  g.fillStyle = '#ffc21f'
+  g.strokeStyle = '#16131c'
+  g.lineWidth = 4
+  g.beginPath()
+  g.moveTo(18, 0)
+  g.lineTo(-13, 12)
+  g.lineTo(-7, 0)
+  g.lineTo(-13, -12)
+  g.closePath()
+  g.fill()
+  g.stroke()
+  g.restore()
+}

@@ -11,31 +11,18 @@ const siteStructure = [
   },
   {
     title: 'About',
-    href: '/about',
-    description: 'Full story, philosophy, journey',
+    href: '/#about',
+    description: 'Who I am and what I care about',
   },
   {
     title: 'Work',
-    href: '/work',
-    description: 'All projects and case studies',
-    children: [
-      { title: 'AntarYatra', href: '/work/antaryatra' },
-    ],
-  },
-  {
-    title: 'Skills',
-    href: '/skills',
-    description: 'Technical expertise, tools, languages',
+    href: '/#work',
+    description: 'Projects, with links to the code',
   },
   {
     title: 'Impact',
     href: '/impact',
-    description: 'Metrics, achievements, learning',
-  },
-  {
-    title: 'Case Studies',
-    href: '/case-studies',
-    description: 'Deep dives into selected projects',
+    description: 'Merged pull requests and live GitHub activity',
   },
 ]
 
@@ -68,26 +55,12 @@ export default function SitemapContent() {
               className="group inline-flex items-center gap-2 text-xl font-display font-normal hover:text-accent transition-colors"
             >
               <span>{section.title}</span>
-              <span className="text-neutral-600 group-hover:text-accent/60 transition-colors">
+              <span className="text-neutral-400 group-hover:text-accent/60 transition-colors">
                 →
               </span>
             </Link>
             {section.description && (
-              <p className="text-sm text-neutral-500">{section.description}</p>
-            )}
-
-            {section.children && (
-              <div className="ml-4 space-y-2 border-l border-neutral-800 pl-4">
-                {section.children.map((child, childIdx) => (
-                  <Link
-                    key={childIdx}
-                    href={child.href}
-                    className="block text-sm text-neutral-400 hover:text-accent transition-colors"
-                  >
-                    {child.title}
-                  </Link>
-                ))}
-              </div>
+              <p className="text-sm text-neutral-400">{section.description}</p>
             )}
           </div>
         ))}
@@ -99,7 +72,7 @@ export default function SitemapContent() {
         transition={{ duration: 0.6, delay: 0.4 }}
         className="mt-16 border-t border-neutral-800 pt-8"
       >
-        <p className="text-xs text-neutral-600">
+        <p className="text-sm text-neutral-400">
           XML sitemap available at{' '}
           <a
             href="/sitemap.xml"

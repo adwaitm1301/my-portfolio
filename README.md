@@ -43,12 +43,12 @@ npm start
 
 ```
 src/
-├── app/              Next.js routes (home, work, skills, impact, case-studies)
+├── app/              Next.js routes (home, impact, the games)
 ├── components/
 │   ├── sections/     the actual page blocks: hero, about, FAQ, etc.
 │   ├── shared/        reusable bits: nav, shader background, command palette
 │   └── layout/        header/footer
-├── data/              project + case study content
+├── data/              project content
 └── styles/            globals.css
 ```
 

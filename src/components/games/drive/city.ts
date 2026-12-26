@@ -1,0 +1,364 @@
+import { clamp, rng } from '../shared/rand'
+
+/* x runs east, z runs south, metres. The sun sets in the west, over the sea. */
+
+export interface P {
+  x: number
+  z: number
+}
+export interface Box {
+  x: number
+  z: number
+  w: number
+  d: number
+  h: number
+  /** Which way its width points, if not due east. */
+  a?: number
+}
+export interface House extends Box {
+  kind: 'deco' | 'block' | 'tower'
+  tone: number
+}
+
+export const NORTH = -250
+export const SOUTH = 224
+export const EAST = 220
+export const coast = (z: number) => -10 + 46 * Math.sin(Math.PI * clamp((z + 80) / 270, 0, 1)) ** 2
+export const marine = (z: number) => coast(z) + 13
+
+export const AVENUES = [95, 150, 205]
+export const STREETS = [-235, -180, -125, -70, -15, 40, 95, 150, 205]
+export const HALF_A = 7
+export const HALF_S = 6
+export const RAIL = 122.5
+
+const range = (a: number, b: number, step: number) => Array.from({ length: Math.floor((b - a) / step) + 1 }, (_, i) => a + i * step)
+
+export const DRIVE: P[] = range(-235, 205, 5).map((z) => ({ x: marine(z), z }))
+
+/** The bridge leaves Marine Drive, loops out over the water and comes back further north. */
+export const LINK: P[] = (() => {
+  const ctrl: [number, number][] = [[40, -70], [3, -70], [-50, -74], [-92, -96], [-104, -152], [-92, -208], [-50, -231], [3, -235], [40, -235]]
+  const out: P[] = []
+  for (let i = 0; i + 3 < ctrl.length; i++)
+    for (let s = 0; s < 14; s++) {
+      const t = s / 14
+      const f = (k: 0 | 1) => {
+        const [a, b, c, d] = [ctrl[i][k], ctrl[i + 1][k], ctrl[i + 2][k], ctrl[i + 3][k]]
+        return 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t)
+      }
+      out.push({ x: f(0), z: f(1) })
+    }
+  out.push({ x: 3, z: -235 })
+  return out
+})()
+export const LINK_HALF = 7
+
+/** Closest point on a line of points, and how far away it is. */
+export function nearest(line: P[], x: number, z: number) {
+  let best = { x: 0, z: 0, d: 1e9 }
+  for (let i = 0; i + 1 < line.length; i++) {
+    const a = line[i]
+    const vx = line[i + 1].x - a.x
+    const vz = line[i + 1].z - a.z
+    const t = clamp(((x - a.x) * vx + (z - a.z) * vz) / (vx * vx + vz * vz || 1), 0, 1)
+    const px = a.x + vx * t
+    const pz = a.z + vz * t
+    const d = Math.hypot(x - px, z - pz)
+    if (d < best.d) best = { x: px, z: pz, d }
+  }
+  return best
+}
+
+export const onLand = (x: number, z: number) => z > NORTH && z < SOUTH && x < EAST && x > coast(z)
+
+/** The closest bit of road, for putting a wet taxi back. */
+export function nearestRoad(x: number, z: number) {
+  const m = nearest(DRIVE, x, z)
+  let best = { ...m }
+  for (const a of AVENUES) {
+    const pz = clamp(z, -235, 205)
+    const d = Math.hypot(a - x, pz - z)
+    if (d < best.d) best = { x: a, z: pz, d }
+  }
+  for (const s of STREETS) {
+    const px = clamp(x, marine(s), 205)
+    const d = Math.hypot(px - x, s - z)
+    if (d < best.d) best = { x: px, z: s, d }
+  }
+  return best
+}
+
+/* ---------- places ---------- */
+
+export const GATE = { x: 178, z: 178 }
+export const YARD = { x1: 160, x2: 195, z1: -115, z2: -80, gap: 186 }
+export const TERMINUS = { x: 178, z: -207 }
+export const MAIDAN = { x1: 60, x2: 85, z1: 50, z2: 86 }
+
+/** Buildings stand on whatever is left between the roads. */
+export const HOUSES: House[] = (() => {
+  const r = rng(7)
+  const out: House[] = []
+  for (let k = 0; k + 1 < STREETS.length; k++) {
+    const top = STREETS[k] + 9.5
+    const deep = (STREETS[k + 1] - STREETS[k] - 19) / 3
+    for (let row = 0; row < 3; row++) {
+      const z1 = top + row * deep
+      const z2 = z1 + deep
+      const west = Math.max(marine(z1), marine(z2)) + 11.5
+      const strips = [
+        [west, 85, 0],
+        [105, 115.5, 1],
+        [129.5, 140, 1],
+        [160, 195, 2],
+      ]
+      for (const [a, b, which] of strips) {
+        const n = Math.max(1, Math.round((b - a) / 13))
+        const wide = (b - a) / n
+        if (wide < 7) continue
+        for (let i = 0; i < n; i++) {
+          const x = a + (i + 0.5) * wide
+          const z = (z1 + z2) / 2
+          if (x > MAIDAN.x1 - 14 && x < 86 && z > 46 && z < 90) continue
+          if (which === 2 && ((z > 150 && z < 205) || (z > -125 && z < -70) || z < -180)) continue
+          const kind = which === 0 && i === 0 ? 'deco' : r() < (z < 0 ? 0.38 : 0.16) ? 'tower' : 'block'
+          const h = kind === 'deco' ? 13 + Math.floor(r() * 3) * 3.2 : kind === 'tower' ? 34 + r() * 34 : 11 + Math.floor(r() * 5) * 3.2
+          const slim = kind === 'tower' ? 0.72 : 0.92
+          out.push({ x, z, w: wide * slim, d: deep * slim, h, kind, tone: Math.floor(r() * 100) })
+        }
+      }
+    }
+  }
+  return out
+})()
+
+export const PILLARS: P[] = range(-244, 220, 11)
+  .filter((z) => STREETS.every((s) => Math.abs(s - z) > HALF_S + 2.5))
+  .map((z) => ({ x: RAIL, z }))
+
+const wall = (x1: number, z1: number, x2: number, z2: number): Box => ({
+  x: (x1 + x2) / 2,
+  z: (z1 + z2) / 2,
+  w: Math.max(0.9, Math.abs(x2 - x1)),
+  d: Math.max(0.9, Math.abs(z2 - z1)),
+  h: 3.4,
+})
+/** Shut gate on the avenue. The rule never mentioned the back wall. */
+export const WALLS: Box[] = [
+  wall(YARD.x1, YARD.z1, YARD.x1, -103),
+  wall(YARD.x1, -92, YARD.x1, YARD.z2),
+  wall(YARD.x1, YARD.z2, YARD.x2, YARD.z2),
+  wall(YARD.x2, YARD.z1, YARD.x2, YARD.z2),
+  wall(YARD.x1, YARD.z1, YARD.gap - 5, YARD.z1),
+  wall(YARD.gap + 5, YARD.z1, YARD.x2, YARD.z1),
+]
+export const BARRIER: Box = { x: YARD.x1, z: -97.5, w: 0.7, d: 11, h: 1.3 }
+export const GATE_LEGS: Box[] = [-9, 9].flatMap((o) => [{ x: GATE.x, z: GATE.z + o, w: 9, d: 6.5, h: 17 }])
+export const STATION: Box = { x: TERMINUS.x, z: TERMINUS.z, w: 30, d: 20, h: 14 }
+
+export const SOLID: Box[] = [
+  ...HOUSES,
+  ...PILLARS.map((p) => ({ ...p, w: 2.2, d: 2.2, h: 8 })),
+  ...WALLS,
+  BARRIER,
+  ...GATE_LEGS,
+  STATION,
+]
+
+/* ---------- pavements and kerbs ---------- */
+
+export const KERB_A = HALF_A + 0.12
+export const KERB_S = HALF_S + 0.12
+const slant = (z: number) => Math.hypot(1, marine(z + 0.5) - marine(z - 0.5))
+/** The two edges of Marine Drive. */
+export const seaKerb = (z: number) => marine(z) - KERB_A * slant(z)
+export const townKerb = (z: number) => marine(z) + KERB_A * slant(z)
+
+/** The bridge comes ashore at the end of these streets, and nothing may stand in front of it. */
+export const MOUTHS = [-235, -70]
+const LIP = LINK_HALF + 0.12
+export const atMouth = (z: number, room = 0) => MOUTHS.some((m) => Math.abs(z - m) < LINK_HALF + 0.65 + room)
+
+const along = (f: (z: number) => number, a: number, b: number): P[] => {
+  const n = Math.max(1, Math.ceil(Math.abs(b - a) / 4))
+  return Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n).map((z) => ({ x: f(z), z }))
+}
+
+/** Rounds off the corners of a line, starting `r` metres before each one. */
+export function soften(line: P[], r: number, closed: boolean): P[] {
+  const n = line.length
+  const out: P[] = []
+  line.forEach((b, i) => {
+    const a = line[(i + n - 1) % n]
+    const c = line[(i + 1) % n]
+    const la = Math.hypot(a.x - b.x, a.z - b.z)
+    const lc = Math.hypot(c.x - b.x, c.z - b.z)
+    const bend = Math.acos(clamp(-((a.x - b.x) * (c.x - b.x) + (a.z - b.z) * (c.z - b.z)) / (la * lc), -1, 1))
+    if (bend < 0.35 || (!closed && (i === 0 || i === n - 1))) return void out.push(b)
+    for (let s = 0; s <= 6; s++) {
+      const t = s / 6
+      const f = (k: 'x' | 'z') => (1 - t) ** 2 * (b[k] + ((a[k] - b[k]) / la) * r) + 2 * t * (1 - t) * b[k] + t * t * (b[k] + ((c[k] - b[k]) / lc) * r)
+      out.push({ x: f('x'), z: f('z') })
+    }
+  })
+  return out
+}
+
+const COLUMNS: [(z: number) => number, (z: number) => number][] = [
+  [townKerb, () => 95 - KERB_A],
+  [() => 95 + KERB_A, () => 150 - KERB_A],
+  [() => 150 + KERB_A, () => 205 - KERB_A],
+]
+/** Every block between the roads. */
+export const PLOTS: P[][] = STREETS.slice(0, -1).flatMap((s, k) => {
+  const [a, b] = [s + KERB_S, STREETS[k + 1] - KERB_S]
+  return COLUMNS.map(([west, east]) => soften([...along(west, a, b), { x: east(b), z: b }, { x: east(a), z: a }], 3, true))
+})
+
+const far = SOUTH - 0.4
+const top = NORTH + 0.4
+const south = 205 + KERB_S
+/** Kerbs along the outside of town. The gaps are where the bridge comes in. */
+export const RIMS: P[][] = [
+  soften([{ x: coast(-235 + LIP) + 0.6, z: -235 + LIP }, ...along(seaKerb, -235 + LIP, -70 - LIP), { x: coast(-70 - LIP) + 0.6, z: -70 - LIP }], 3, false),
+  soften([{ x: coast(-70 + LIP) + 0.6, z: -70 + LIP }, ...along(seaKerb, -70 + LIP, south), { x: 20, z: south }], 3, false),
+  soften([{ x: 20, z: south }, { x: 205 + KERB_A, z: south }, { x: 205 + KERB_A, z: -235 - KERB_S }, { x: 14, z: -235 - KERB_S }, { x: 6, z: -235 - LIP }, { x: coast(-242) + 0.6, z: -235 - LIP }], 4, false),
+]
+/** The promenade on either side of the bridge, then the rest of the way round. */
+export const PROMENADE: P[][] = [
+  [...RIMS[0], ...along(coast, -70 - LIP, -235 + LIP)],
+  [...RIMS[1], { x: 20, z: far }, ...along(coast, far, -70 + LIP)],
+]
+export const OUTSKIRTS: P[] = [...RIMS[2], ...along(coast, -235 - LIP, top), { x: EAST, z: top }, { x: EAST, z: far }, { x: 20, z: far }]
+
+/* ---------- things on the pavement ---------- */
+
+const seat = rng(31)
+/** Lamp posts, lean over the road. */
+export const LAMPS: P[] = [
+  ...range(-225, 199, 15).filter((z) => !atMouth(z, 1.5)).map((z) => ({ x: seaKerb(z) - 0.6, z })),
+  ...AVENUES.flatMap((x) => STREETS.slice(0, -1).flatMap((s) => [17.5, 37.5].map((d) => ({ x: x - 7.85, z: s + d })))),
+]
+/** The seafront runs at a slant in places, and what stands on it follows. */
+export const lie = (z: number) => -Math.atan2(coast(z + 1) - coast(z - 1), 2)
+export const BENCHES: (P & { a: number })[] = range(-221, 199, 15).filter((z) => !atMouth(z, 2)).map((z) => ({ x: seaKerb(z) - 1.25 * slant(z), z, a: lie(z) }))
+export const PALMS = range(-218, 199, 15).filter((z) => !atMouth(z, 1.5)).map((z) => ({ x: seaKerb(z) - 0.95, z, yaw: Math.PI + (seat() - 0.5) * 2, s: 0.88 + seat() * 0.35 }))
+/** Trees line the avenues, clear of the lamps and well back from every corner. */
+export const TREES = [
+  ...AVENUES.flatMap((x) =>
+    STREETS.slice(0, -1).flatMap((s) =>
+      [-1, 1].flatMap((side) => [12.5, 22.5, 32.5, 42.5].filter(() => seat() > 0.3).map((d) => ({ x: x + side * 8.1, z: s + d + (seat() - 0.5) * 2, s: 0.85 + seat() * 0.4, tall: 1.1 + seat() * 0.25 }))),
+    ),
+  ),
+  ...[[166, -84], [190, -86], [165, -110], [61, 49], [84, 50], [61, 87.5], [84, 87], [193, 160], [193, 195]].map(([x, z]) => ({ x, z, s: 1.15, tall: 1 })),
+]
+
+/** Handcarts selling things, with room for customers on one side. `a` is the way the seller looks. */
+export interface Stall extends P {
+  a: number
+  kind: 'chai' | 'vada' | 'fruit' | 'coconut'
+}
+export const STALLS: Stall[] = [
+  ...range(-214, 196, 15)
+    .filter((z, i) => i % 2 === 0 && !atMouth(z, 5) && STREETS.every((s) => Math.abs(s - z) > 11))
+    .map((z, i): Stall => ({ x: seaKerb(z) - 1.35 * slant(z), z, a: Math.PI + lie(z), kind: (['coconut', 'chai', 'vada', 'fruit'] as const)[i % 4] })),
+  ...AVENUES.flatMap((x, i) =>
+    STREETS.slice(0, -1).flatMap((s, k) =>
+      ([-1, 1] as const)
+        .filter((o) => (i * 3 + k * 2 + (o + 1) / 2) % 3 === 0 && !(k === 2 && x + o * 20 > 150 && x + o * 20 < 215))
+        .map((o): Stall => ({ x: x + o * 7.85, z: s + 27.5, a: o > 0 ? 0 : Math.PI, kind: (['chai', 'fruit', 'vada', 'chai'] as const)[(i + k + (o > 0 ? 1 : 0)) % 4] })),
+    ),
+  ),
+]
+/** Stout posts where each side of the bridge meets the sea wall. */
+export const ENDS: Box[] = MOUTHS.flatMap((m) => [-1, 1].map((o) => ({ x: coast(m + o * (LINK_HALF + 0.74)) + 0.3, z: m + o * (LINK_HALF + 0.74), w: 1.1, d: 0.9, h: 1.05 })))
+/** Round things that stop a car: posts, trunks. */
+export const POSTS: (P & { r: number })[] = [
+  ...LAMPS.map((p) => ({ x: p.x, z: p.z, r: 0.12 })),
+  ...PALMS.map((p) => ({ x: p.x, z: p.z, r: 0.22 })),
+  ...TREES.map((p) => ({ x: p.x, z: p.z, r: 0.22 * p.s })),
+]
+/** The watchman's hut by the yard. */
+export const HUT: Box = { x: YARD.x1 - 1.6, z: -90, w: 1.9, d: 1.9, h: 2.9 }
+export const FURNITURE: Box[] = [
+  HUT,
+  ...BENCHES.map((p) => ({ x: p.x + 0.02, z: p.z, w: 0.62, d: 1.85, h: 1, a: p.a })),
+  ...STALLS.map((p) => ({ x: p.x, z: p.z, w: 0.95, d: 1.95, h: 2.2, a: p.a })),
+]
+
+/* ---------- fares: one per project ---------- */
+
+export type Job =
+  | { kind: 'collect'; at: P[]; then?: P }
+  | { kind: 'rush'; to: P; seconds: number }
+  | { kind: 'riddle'; to: P }
+  | { kind: 'follow'; seconds: number }
+  | { kind: 'inside'; to: P }
+
+export interface Fare {
+  /** Index into the shared list of stops. */
+  id: number
+  at: P
+  color: string
+  says: string
+  task: string
+  job: Job
+}
+
+const shore = (z: number): P => ({ x: marine(z) - 3.8, z })
+export const FARES: Fare[] = [
+  {
+    id: 1,
+    at: shore(70),
+    color: '#ff8d49',
+    says: 'The wind took five pages of my journal down Marine Drive. Can you help?',
+    task: 'Pick up the journal pages',
+    job: { kind: 'collect', at: [110, 60, 5, -40, -95].map((z, i) => ({ x: marine(z) + (i % 2 ? 3 : -3), z })) },
+  },
+  {
+    id: 5,
+    at: { x: 91.2, z: 66 },
+    color: '#8fd0a8',
+    says: 'Four pull requests, scattered over town. Bring them all back here to merge.',
+    task: 'Collect the pull requests',
+    job: {
+      kind: 'collect',
+      at: [{ x: 150, z: 18 }, { x: 205, z: 70 }, { x: 178, z: 150 }, { x: 95, z: 118 }],
+      then: { x: 91.2, z: 66 },
+    },
+  },
+  {
+    id: 2,
+    at: { x: 146.2, z: -42 },
+    color: '#ffb040',
+    says: 'My exam is about to start and I’m on the wrong side of town!',
+    task: 'Get the student to the exam hall',
+    job: { kind: 'rush', to: { x: 178, z: -182.6 }, seconds: 26 },
+  },
+  {
+    id: 6,
+    at: { x: 146.2, z: -98 },
+    color: '#78c5cf',
+    says: 'The rule says nobody goes through that gate. It says nothing else.',
+    task: 'Get into the yard without using the gate',
+    job: { kind: 'inside', to: { x: 178, z: -97 } },
+  },
+  {
+    id: 3,
+    at: { x: 91.2, z: -150 },
+    color: '#f3cd52',
+    says:
+      'Great question! There are many lovely places to visit, and everyone enjoys different things. It’s the stone arch by the harbour, in the south-east. Of course, it depends on your mood.',
+    task: 'One sentence of that was useful. Go there',
+    job: { kind: 'riddle', to: { x: 178, z: 178 } },
+  },
+  {
+    id: 4,
+    at: { x: 201.2, z: 15 },
+    color: '#c5d67c',
+    says: 'See that cab ahead? Drive together and you both win. No ramming.',
+    task: 'Stay close to the green cab',
+    job: { kind: 'follow', seconds: 18 },
+  },
+]
