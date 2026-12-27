@@ -4,12 +4,11 @@ export default function About() {
       <h2 className="h-title font-display">About</h2>
       <div>
         <p className="font-display">
-          I learn by implementing things rather than only reading about them.
+          I learn by building things, not just by reading about them.
         </p>
         <p>
-          I build machine learning systems and the products around them, and I evaluate early stage pitches in venture
-          research at SH1P. I like unsolved problems, and the work of taking a model from a notebook to something people
-          actually use.
+          I build machine learning systems and the apps around them. At SH1P, I also review early startup ideas as part
+          of venture research. I like hard problems, and turning an experiment into something people actually use.
         </p>
       </div>
     </section>

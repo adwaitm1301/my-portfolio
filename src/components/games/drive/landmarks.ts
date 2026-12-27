@@ -21,7 +21,7 @@ export function buildLandmarks(b: Blocks, scene: THREE.Scene, font: string) {
 
   // the name over the old terminus
   const T = C.STATION
-  sign(['CHHATRAPATI SHIVAJI MAHARAJ TERMINUS'], T.x, 9.4, T.z + T.d / 2 + 0.5, 0, 17, 1.1)
+  sign(['बृहन्मुंबई महानगरपालिका'], T.x, 9.4, T.z + T.d / 2 + 0.5, 0, 17, 1.1)
   sign(['GATEWAY OF INDIA'], C.GATE.x - 4.9, 16.9, C.GATE.z, -Math.PI / 2, 12, 1.3)
 
   // the palace hotel across the road from the Gateway: red domes on grey stone

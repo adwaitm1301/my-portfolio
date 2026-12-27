@@ -22,14 +22,15 @@ export interface House extends Box {
 
 export const NORTH = -250
 export const SOUTH = 224
-export const EAST = 346
+export const EAST = 440
 export const coast = (z: number) => -10 + 46 * Math.sin(Math.PI * clamp((z + 80) / 270, 0, 1)) ** 2
 export const marine = (z: number) => coast(z) + 13
 
-export const AVENUES = [95, 150, 205, 270]
+export const AVENUES = [95, 150, 205, 270, 335]
 const LAST = AVENUES[AVENUES.length - 1]
-/** The station east of the last avenue: the railing along the road, and the two lines. */
-export const STATION_YARD = { FENCE: LAST + 22, TRACKS: [LAST + 37.5, LAST + 45] }
+/** CSMT, east of the last avenue: its front along the road, and four lines behind. */
+export const STATION_YARD = { FENCE: LAST + 22, TRACKS: [LAST + 37, LAST + 44, LAST + 61, LAST + 68] }
+const YARD_X = STATION_YARD.FENCE
 export const STREETS = [-235, -180, -125, -70, -15, 40, 95, 150, 205]
 export const HALF_A = 7
 export const HALF_S = 6
@@ -56,6 +57,15 @@ export const LINK: P[] = (() => {
   return out
 })()
 export const LINK_HALF = 7
+
+/** How packed each part of the old town is, from 0 to 1: a few knots of it, and quiet streets between. */
+export function busy(x: number, z: number) {
+  let most = 0.22
+  // the station front, the bazaar, the Gateway and pandal end, and the market by the yard
+  for (const [px, pz, wide, peak] of [[345, 40, 80, 1], [150, 40, 65, 0.95], [178, 185, 60, 0.85], [270, -70, 45, 0.8]])
+    most = Math.max(most, peak * clamp(1.7 - Math.hypot(x - px, z - pz) / wide, 0, 1))
+  return x < coast(z) + 40 ? Math.min(most, 0.35) : most
+}
 
 /** Closest point on a line of points, and how far away it is. */
 export function nearest(line: P[], x: number, z: number) {
@@ -110,12 +120,17 @@ export const PANDAL = { x: 170, z: 192 }
 export const LANDMARKS = [
   { name: 'Gateway of India', x: 178, z: 178, near: 34 },
   { name: 'Taj Mahal Palace', x: 238, z: 178, near: 34 },
-  { name: 'Chhatrapati Shivaji Terminus', x: 178, z: -200, near: 34 },
+  { name: 'Chhatrapati Shivaji Terminus', x: YARD_X - 10, z: 40, near: 34 },
   { name: 'Rajabai Clock Tower', x: 110, z: 67, near: 30 },
   { name: 'Wankhede Stadium', x: 238, z: -42, near: 38 },
   { name: 'Haji Ali', x: -6, z: 132, near: 32 },
   { name: 'Ganpati pandal', x: 160, z: 192, near: 20 },
-  { name: 'Kinara Road station', x: 282, z: 40, near: 30 },
+  { name: 'Municipal headquarters', x: 178, z: -200, near: 34 },
+  { name: 'Bandra Kurla Complex', x: 215, z: -370, near: 45 },
+  { name: 'Mithi Mall', x: 225, z: -505, near: 45 },
+  { name: 'Mumbai airport', x: 188, z: -680, near: 45 },
+  { name: 'Atal Setu', x: 700, z: -330, near: 45 },
+  { name: 'Navi Mumbai', x: 1285, z: -330, near: 50 },
 ]
 /** Ground the ordinary buildings leave free. */
 const KEEP = [
@@ -141,8 +156,9 @@ export const HOUSES: House[] = (() => {
         [129.5, 140, 1],
         [160, 195, 2],
         [215, 260, 3],
+        [280, 325, 5],
         // the chawls behind the far platform
-        [LAST + 61, LAST + 73, 4],
+        [LAST + 88, LAST + 100, 4],
       ]
       for (const [a, b, which] of strips) {
         const n = Math.max(1, Math.round((b - a) / 13))
@@ -200,9 +216,14 @@ export const SOLID: Box[] = [
   { x: PANDAL.x + 0.4, z: PANDAL.z, w: 5.4, d: 7.8, h: 6.4 },
   { x: CLOCKTOWER.x, z: CLOCKTOWER.z, w: 9.4, d: 9.4, h: 40 },
   { x: STADIUM.x, z: STADIUM.z, w: 39, d: 39, h: 9 },
-  // nobody drives onto the line
-  { x: STATION_YARD.FENCE, z: (NORTH + SOUTH) / 2, w: 0.5, d: SOUTH - NORTH, h: 1.2 },
+  // the front of CSMT, with its arches left open for people on foot
+  { x: YARD_X, z: (NORTH + 29) / 2, w: 0.5, d: 29 - NORTH, h: 1.2 },
+  { x: YARD_X, z: (51 + SOUTH) / 2, w: 0.5, d: SOUTH - 51, h: 1.2 },
+  ...[36.2, 43.8].map((z) => ({ x: YARD_X, z, w: 2.2, d: 1.2, h: 4 })),
+  ...[12, 68].map((z) => ({ x: YARD_X - 0.25, z, w: 3.5, d: 32, h: 10 })),
 ]
+/** In a car's way, though not in a walker's. */
+export const CAB_ONLY: Box[] = [{ x: YARD_X, z: 40, w: 0.5, d: 22.5, h: 3 }]
 
 /* ---------- pavements and kerbs ---------- */
 
@@ -247,7 +268,8 @@ const COLUMNS: [(z: number) => number, (z: number) => number][] = [
   [townKerb, () => 95 - KERB_A],
   [() => 95 + KERB_A, () => 150 - KERB_A],
   [() => 150 + KERB_A, () => 205 - KERB_A],
-  [() => 205 + KERB_A, () => LAST - KERB_A],
+  [() => 205 + KERB_A, () => 270 - KERB_A],
+  [() => 270 + KERB_A, () => LAST - KERB_A],
 ]
 /** Every block between the roads. */
 export const PLOTS: P[][] = STREETS.slice(0, -1).flatMap((s, k) => {
@@ -322,8 +344,18 @@ export const POSTS: (P & { r: number })[] = [
 ]
 /** The watchman's hut by the yard. */
 export const HUT: Box = { x: YARD.x1 - 1.6, z: -90, w: 1.9, d: 1.9, h: 2.9 }
+/** Snack stalls and benches along the back of platform 1, clear of the way in. */
+export const PLATFORM: (Box & { kind: 'stall' | 'bench' })[] = [-12, -4, 4, 14, 22, 58, 68, 76, 86].map((z, i) => ({
+  x: STATION_YARD.FENCE + 2.5,
+  z,
+  w: i % 3 === 1 ? 1.3 : 0.7,
+  d: i % 3 === 1 ? 2.2 : 2.6,
+  h: 2.4,
+  kind: i % 3 === 1 ? 'stall' : 'bench',
+}))
 export const FURNITURE: Box[] = [
   HUT,
+  ...PLATFORM,
   ...BENCHES.map((p) => ({ x: p.x + 0.02, z: p.z, w: 0.62, d: 1.85, h: 1, a: p.a })),
   ...STALLS.map((p) => ({ x: p.x, z: p.z, w: 0.95, d: 1.95, h: 2.2, a: p.a })),
 ]
@@ -406,8 +438,8 @@ export const FARES: Fare[] = [
     id: 8,
     at: { x: 146.2, z: 122 },
     color: '#e8a0c8',
-    says: 'Saab, forty tiffins and one train! Kinara Road station, jaldi!',
+    says: 'Saab, forty tiffins and one train! CSMT, jaldi!',
     task: 'Get the dabbawala to the station',
-    job: { kind: 'rush', to: { x: 277, z: 40 }, seconds: 34, name: 'Kinara Road', late: 'That local has gone. Luckily there is one every four minutes.' },
+    job: { kind: 'rush', to: { x: YARD_X - 15, z: 40 }, seconds: 42, name: 'CSMT', late: 'That local has gone. Luckily there is one every four minutes.' },
   },
 ]

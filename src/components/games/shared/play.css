@@ -366,6 +366,35 @@
 .play > canvas.c-map {
   cursor: pointer;
 }
+.play .c-foot {
+  position: absolute;
+  right: 24px;
+  bottom: 96px;
+  padding: 11px 18px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.play .c-foot[hidden] {
+  display: none;
+}
+.play[data-touch] .c-foot {
+  right: 12px;
+  bottom: 176px;
+}
+@media (max-width: 759px) {
+  .play .c-foot,
+  .play[data-touch] .c-foot {
+    top: 236px;
+    right: auto;
+    bottom: auto;
+    left: 12px;
+  }
+}
 .c-atlas {
   position: absolute;
   z-index: 4;

@@ -6,7 +6,7 @@ import GitHubStats from '@/components/sections/GitHubStats'
 export const metadata: Metadata = {
   title: 'Impact & Proof',
   description:
-    'Merged open source pull requests, projects, and live GitHub activity.',
+    'Code changes accepted into public projects, and my latest work on GitHub.',
 }
 
 export default function ImpactPage() {

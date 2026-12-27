@@ -3,18 +3,18 @@ import Reveal from '@/components/shared/Reveal'
 const metrics = [
   {
     number: '4',
-    label: 'Merged Pull Requests',
-    context: 'Into Apache Superset, OpenAI Whisper, ffn and book-to-skill. Three of the four came with tests',
+    label: 'Code Changes Accepted',
+    context: 'In public projects: Apache Superset, OpenAI Whisper, ffn and book-to-skill. Three of the four came with tests',
   },
   {
     number: '4',
     label: 'Projects Built',
-    context: 'A Chrome extension, a Java multi-agent arena, a coaching website, and AntarYatra (now retired)',
+    context: 'A Chrome extension, a Java experiment on trust, a coaching website, and AntarYatra (now closed)',
   },
   {
     number: '2029',
     label: 'Graduating',
-    context: 'CS undergrad at BITS Pilani, looking for research-focused ML and software internships',
+    context: 'Computer science student at BITS Pilani, looking for machine learning and software internships',
   },
 ]
 
@@ -27,7 +27,7 @@ export default function ImpactMetrics() {
             By The Numbers
           </h2>
           <p className="mb-16 font-serif italic text-lg text-neutral-400">
-            Impact measured. Not promises, real outcomes.
+            Work you can check for yourself.
           </p>
         </Reveal>
 
@@ -58,7 +58,7 @@ export default function ImpactMetrics() {
         <Reveal delay={0.4} className="mt-16">
           <div className="border-t border-neutral-800 pt-12">
             <p className="font-serif italic text-lg text-neutral-300 mb-4">
-              No inflated numbers here. These are honest numbers from projects I am actively building and improving.
+              No inflated numbers here. These come from work I have actually done.
             </p>
           </div>
         </Reveal>

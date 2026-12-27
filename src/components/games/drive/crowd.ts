@@ -1,3 +1,4 @@
+import { busy } from './city'
 import * as C from './city'
 import { NODES, PATH, ROAD, stand, taken, under, WALL, type Node, type Step } from './ground'
 import { stride, type Act } from './acts'
@@ -26,6 +27,8 @@ export interface Seat extends C.P {
 }
 type Mode = 'walk' | 'wait' | 'cross' | 'seek' | 'rest' | 'chat' | 'flee' | 'shock' | 'hail' | 'board' | 'thank' | 'cue' | 'away'
 export interface Person extends Walker {
+  /** The player, on foot: nobody moves this one but them. */
+  self?: boolean
   id: number
   a: number
   y: number
@@ -234,7 +237,7 @@ export class Crowd {
     if (rest && p.body !== DOG) {
       for (let k = 0; k < 40; k++) {
         const s = this.seats[Math.floor(r() * this.seats.length)]
-        if (s.who || s.own || !this.suits(p, s) || !ok(s.x, s.z)) continue
+        if (s.who || s.own || !this.suits(p, s) || !ok(s.x, s.z) || r() > busy(s.x, s.z)) continue
         leave()
         this.sit(p, s)
         return true
@@ -246,7 +249,7 @@ export class Crowd {
       if (step.kerb) continue
       const t = r()
       const [x, z] = [n.x + (step.to.x - n.x) * t + p.ox * 0.4, n.z + (step.to.z - n.z) * t + p.oz * 0.4]
-      if (under(x, z) !== PATH || taken(x, z) || !ok(x, z) || this.people.some((q) => q !== p && Math.abs(q.x - x) < 0.7 && Math.abs(q.z - z) < 0.7)) continue
+      if (under(x, z) !== PATH || taken(x, z) || !ok(x, z) || r() > busy(x, z) || this.people.some((q) => q !== p && Math.abs(q.x - x) < 0.7 && Math.abs(q.z - z) < 0.7)) continue
       leave()
       Object.assign(p, { x, z, mode: 'walk', at: n, a: Math.atan2(step.to.z - n.z, step.to.x - n.x), y: 0.1 })
       Object.assign(p.was, { x, z, a: p.a, y: p.y })
@@ -615,6 +618,7 @@ export class Crowd {
 
   /** Everybody in front of the player's cab gets out of the way, and says so afterwards. */
   private wary(p: Person, dt: number) {
+    if (p.self) return false
     const { cab } = this
     const [dx, dz] = [p.x - cab.x, p.z - cab.z]
     const speed = Math.abs(cab.v)
@@ -666,7 +670,7 @@ export class Crowd {
     const { cab } = this
     const [c, s] = [Math.cos(cab.a), Math.sin(cab.a)]
     this.near(cab, (p) => {
-      if (p.mode === 'away' || p.mode === 'board' || (p.mode === 'thank' && p.left > 1.8)) return
+      if (p.self || p.mode === 'away' || p.mode === 'board' || (p.mode === 'thank' && p.left > 1.8)) return
       const [dx, dz] = [p.x - cab.x, p.z - cab.z]
       const [f, l] = [dx * c + dz * s, dz * c - dx * s]
       const [of, ol] = [cab.long + p.fat - Math.abs(f), cab.wide + p.fat - Math.abs(l)]

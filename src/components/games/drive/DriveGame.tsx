@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { stops } from '../shared/stops'
 import { Bar, Card, Pedals } from '../shared/Shell'
+import { AREAS } from './north'
 import { AVENUES, coast, DRIVE, EAST, FARES, LINK, NORTH, SOUTH, STREETS, marine, STATION_YARD, LANDMARKS } from './city'
 import type { DriveScene, View } from './scene'
 import { Tunes, type Music } from './Tunes'
@@ -22,6 +23,7 @@ export default function DriveGame() {
   const speed = useRef<HTMLElement>(null)
   const clock = useRef<HTMLElement>(null)
   const time = useRef<HTMLSpanElement>(null)
+  const hop = useRef<HTMLButtonElement>(null)
   const game = useRef<DriveScene | null>(null)
   const viewRef = useRef<View | null>(null)
   const [view, setView] = useState<View>({ phase: 'intro', done: [], fare: null, card: null, task: '' })
@@ -77,6 +79,10 @@ export default function DriveGame() {
               put(speed.current, String(f.speed))
               put(clock.current, f.clock)
               put(time.current, f.time)
+              if (hop.current) {
+                put(hop.current, f.step)
+                hop.current.hidden = !f.step
+              }
               if (map.current) moveMap(map.current, base, f, viewRef.current)
               if (atlas.current) drawAtlas(atlas.current, base, f, viewRef.current, font)
             },
@@ -118,7 +124,7 @@ export default function DriveGame() {
           <div>
             <h1>Seven fares before dark</h1>
             <p>
-              Drive a black and yellow taxi around a small Mumbai. Six passengers are things I built, and each wants a different
+              Drive a black and yellow taxi around Mumbai. Six passengers are things I built, and each wants a different
               kind of ride. The seventh has a train to catch.
             </p>
             {state === 'broken' ? (
@@ -132,7 +138,7 @@ export default function DriveGame() {
                 {state === 'loading' ? 'Opening the roads' : 'Start the meter'}
               </button>
             )}
-            <small>WASD or arrows to drive, Space to drift, H to honk, P for the map, M for music, N for the next song, R if you get stuck.</small>
+            <small>WASD or arrows to drive, Space to drift, F to get out and walk, H to honk, P for the map, M for music, N for the next song, R if you get stuck.</small>
           </div>
         </div>
       )}
@@ -208,6 +214,7 @@ export default function DriveGame() {
               <canvas ref={atlas} />
             </button>
           )}
+          <button ref={hop} type="button" className="c-foot" hidden onClick={() => game.current?.getOutOrIn()} />
           <p className="c-speed">
             <b ref={speed}>0</b> km/h
           </p>
@@ -277,15 +284,17 @@ export default function DriveGame() {
   )
 }
 
-const SCALE = 2
+const SCALE = 1.4
 const PAD = 130
-const at = (x: number, z: number): [number, number] => [(x + PAD) * SCALE, (z - NORTH + 20) * SCALE]
+/** The map's far corners: the hills to the north and Navi Mumbai to the east. */
+const [TOP, RIGHT] = [-930, 1460]
+const at = (x: number, z: number): [number, number] => [(x + PAD) * SCALE, (z - TOP + 20) * SCALE]
 
 /** The whole city, drawn once. */
 function drawMap() {
   const cv = document.createElement('canvas')
-  cv.width = (EAST + PAD + 20) * SCALE
-  cv.height = (SOUTH - NORTH + 40) * SCALE
+  cv.width = (RIGHT + PAD) * SCALE
+  cv.height = (SOUTH - TOP + 40) * SCALE
   const g = cv.getContext('2d')!
   g.fillStyle = '#5f6fb5'
   g.fillRect(0, 0, cv.width, cv.height)
@@ -295,6 +304,12 @@ function drawMap() {
   g.lineTo(...at(EAST, SOUTH))
   g.lineTo(...at(EAST, NORTH))
   g.fill()
+  for (const a of AREAS) g.fillRect(...at(a.x1, a.z1), (a.x2 - a.x1) * SCALE, (a.z2 - a.z1) * SCALE)
+  // the airfield and its runway
+  g.fillStyle = '#b9c49a'
+  g.fillRect(...at(12, -898), 156 * SCALE, 446 * SCALE)
+  g.fillStyle = '#3a3247'
+  g.fillRect(...at(30, -896), 32 * SCALE, 442 * SCALE)
   g.strokeStyle = '#3a3247'
   g.lineJoin = 'round'
   const line = (p: { x: number; z: number }[], w: number) => {
@@ -307,10 +322,13 @@ function drawMap() {
   for (const x of AVENUES) line([{ x, z: -241 }, { x, z: 211 }], 14)
   line(DRIVE, 14)
   line(LINK, 14)
+  // the highway, and the road out to Navi Mumbai
+  line([{ x: 205, z: -896 }, { x: 205, z: -235 }], 30)
+  line([{ x: 205, z: -330 }, { x: 1440, z: -330 }], 20)
   // the station: two platforms and the lines between them
   const { FENCE, TRACKS } = STATION_YARD
   g.fillStyle = '#e9dcc4'
-  g.fillRect(...at(FENCE, -30), (TRACKS[1] - FENCE + 12) * SCALE, 140 * SCALE)
+  g.fillRect(...at(FENCE, -30), (TRACKS[TRACKS.length - 1] - FENCE + 12) * SCALE, 140 * SCALE)
   g.strokeStyle = '#7a4a36'
   for (const x of TRACKS) line([{ x, z: NORTH }, { x, z: SOUTH }], 3)
   g.fillStyle = '#16131c'
@@ -338,24 +356,24 @@ function drawAtlas(cv: HTMLCanvasElement, base: HTMLCanvasElement, f: { x: numbe
     g.stroke()
   }
   if (!v?.fare) for (const k of FARES) if (!v?.done.includes(k.id)) dot(k.at.x, k.at.z, 9, k.color)
-  g.font = `600 19px ${font}, sans-serif`
+  g.font = `700 32px ${font}, sans-serif`
   g.textAlign = 'center'
   g.textBaseline = 'middle'
   for (const l of LANDMARKS) {
     const got = f.seen.has(l.name)
     dot(l.x, l.z, 11, got ? '#ffc21f' : '#fff5e2')
     const [x, y] = at(l.x, l.z)
-    const wide = g.measureText(l.name).width + 16
+    const wide = g.measureText(l.name).width + 18
     // two names are moved aside where the sights crowd round the Gateway
-    const aside = l.name === 'Gateway of India' ? -56 : 0
-    const top = l.name === 'Ganpati pandal' ? y + 16 : y - 42
+    const aside = l.name === 'Gateway of India' ? -125 : l.name === 'Taj Mahal Palace' ? 90 : 0
+    const top = l.name === 'Ganpati pandal' ? y + 16 : y - 54
     const left = Math.max(4, Math.min(cv.width - wide - 4, x + aside - wide / 2))
     g.fillStyle = got ? '#ffc21f' : '#16131c'
     g.beginPath()
-    g.roundRect(left, top, wide, 27, 8)
+    g.roundRect(left, top, wide, 39, 10)
     g.fill()
     g.fillStyle = got ? '#16131c' : '#fff5e2'
-    g.fillText(l.name, left + wide / 2, top + 14)
+    g.fillText(l.name, left + wide / 2, top + 21)
   }
   g.save()
   g.translate(...at(f.x, f.z))

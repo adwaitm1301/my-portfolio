@@ -6,8 +6,8 @@ import { useInView, useReducedMotion } from 'framer-motion'
 /* ---------- Loophole Finder: numbers are the "Cancel" row of the repo's results table ---------- */
 
 const METHODS = [
-  { name: 'The model’s own logic', n: 20.5 },
-  { name: 'With the usual one-line fix', n: 18.5 },
+  { name: 'AI on its own', n: 20.5 },
+  { name: 'With the usual quick fix', n: 18.5 },
   { name: 'With Loophole Finder', n: 0 },
 ]
 
@@ -35,7 +35,7 @@ export function LoopholeDemo() {
           </div>
         ))}
       </dl>
-      <small>Average loopholes per translation, flight cancellation rule. An early result on two small local models.</small>
+      <small>Average gaps per attempt on a flight cancellation rule. An early result from two small AI models.</small>
     </div>
   )
 }

@@ -5,33 +5,33 @@ export const projects: Project[] = [
     id: 'loophole-finder',
     title: 'Loophole Finder',
     description:
-      'When a language model turns a written policy into logic, it often allows things the policy forbids. This finds those gaps with the Z3 solver and closes them. In the first experiment it removed every loophole in two of three airline rules. The third was too strict rather than too loose, which it cannot fix yet.',
+      'AI models can turn a written rule into computer logic, but they often get it wrong and allow things the rule forbids. My tool finds these gaps with a logic checker (Z3) and closes them. In the first test it closed every gap in two of three airline rules. The third came out too strict, which it cannot fix yet.',
     link: 'https://github.com/adwaitm1301/loophole-finder',
-    tags: ['Python', 'Z3', 'Formal Methods', 'Local LLMs'],
+    tags: ['Python', 'Z3', 'Logic checking', 'AI models'],
     status: 'Research, first results',
   },
   {
     id: 'argue-back',
     title: 'Argue Back',
     description:
-      'Chrome extension that takes an AI answer apart in place instead of regenerating it. Marks every sentence as something the model knows, infers, or is quietly guessing.',
+      'A Chrome extension that checks an AI answer right on the page, instead of asking for a new one. It labels every sentence as something the AI knows, has worked out, or is just guessing.',
     link: 'https://argue-back.vercel.app',
-    tags: ['TypeScript', 'Chrome Extension', 'LLM'],
+    tags: ['TypeScript', 'Chrome Extension', 'AI'],
     status: 'Live',
   },
   {
     id: 'cooperation-arena',
     title: 'Cooperation Arena',
     description:
-      'Multi-agent prisoner’s dilemma arena in plain Java, no libraries. Strategies compete, the population evolves across generations, and a Q-learning agent is tested against them.',
+      'An experiment on trust. Different strategies choose to cooperate or cheat, the successful ones multiply, and a program that learns by trial and error plays against them. Written in Java without any libraries.',
     link: 'https://github.com/adwaitm1301/cooperation-arena',
-    tags: ['Java', 'Multi-Agent', 'Reinforcement Learning'],
+    tags: ['Java', 'Game theory', 'Reinforcement Learning'],
   },
   {
     id: 'one-level-up',
     title: '1NE Level Up',
     description:
-      'Next.js site for a coaching practice, with a 27-category self assessment that scores a visitor’s study pattern and renders it as a printable personalised report.',
+      'A website for a coaching business. Visitors answer questions about how they study, across 27 areas, and get a personal report they can print.',
     link: 'https://github.com/adwaitm1301/one-level-up',
     tags: ['Next.js', 'TypeScript', 'Prisma'],
     status: 'Live',
@@ -40,8 +40,8 @@ export const projects: Project[] = [
     id: 'antaryatra',
     title: 'AntarYatra',
     description:
-      'Mental wellness and journaling platform for students, with emotional insights across 12+ Indian languages. Designed, built, deployed and grown solo. Now discontinued.',
-    tags: ['Full-Stack', 'NLP', 'Platform'],
+      'A journaling and wellbeing app for students that gave them insights into their emotions, in 12+ Indian languages. I designed, built, launched and grew it on my own. It is now closed.',
+    tags: ['Full-Stack', 'Language AI', 'Platform'],
     status: 'Discontinued',
   },
 ]

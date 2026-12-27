@@ -19,7 +19,7 @@ const contributions: Contribution[] = [
     pr: 46848,
     url: 'https://github.com/apache/superset/pull/46848',
     summary:
-      'Postgres time filters silently failed on text columns holding dates. Now they are parsed with the column\u2019s own date format, with tests.',
+      'Charts that group by date broke when a Postgres database stored those dates as text. They now read the dates correctly, with tests.',
     merged: 'Dec 2026',
     coAuthored: true,
   },
@@ -29,7 +29,7 @@ const contributions: Contribution[] = [
     pr: 2815,
     url: 'https://github.com/openai/whisper/pull/2815',
     summary:
-      'Added a JSONL output format that writes one JSON object per transcript segment, so transcripts can be streamed and processed line by line.',
+      'Added a new way to save transcripts (JSONL): one line for each short piece of speech, so other programs can read them as they go.',
     merged: 'Jul 2026',
   },
   {
@@ -38,7 +38,7 @@ const contributions: Contribution[] = [
     pr: 472,
     url: 'https://github.com/pmorissette/ffn/pull/472',
     summary:
-      'Win-rate statistics counted months and years with no data as losses, understating performance. Those periods are now skipped, with tests.',
+      'A finance tool counted months and years with no data as losses, so results looked worse than they were. It now skips them, with tests.',
     merged: 'Dec 2026',
   },
   {
@@ -47,7 +47,7 @@ const contributions: Contribution[] = [
     pr: 88,
     url: 'https://github.com/virgiliojr94/book-to-skill/pull/88',
     summary:
-      'Chapter detection fired on any lowercase Roman numeral. Gated it behind heading context and added false-positive coverage.',
+      'A tool that splits books into chapters mistook words like “vi” and “cli” for Roman numerals and started new chapters there. It now checks for a heading first, with tests.',
     merged: 'Jul 2026',
   },
 ]
@@ -59,7 +59,7 @@ export default function OpenSource() {
         <Reveal>
           <h2 className="h-title font-display">Open source</h2>
           <p className="mt-4 text-lg md:text-xl">
-            Merged into projects I did not start. Every link goes to the pull request.
+            Changes I made to other people’s projects, which their owners accepted. Every link shows the exact change.
           </p>
         </Reveal>
 
@@ -75,12 +75,12 @@ export default function OpenSource() {
               <div>
                 <h3 className="font-display text-2xl font-medium tracking-[-0.03em] md:text-3xl">{c.repo}</h3>
                 <p className="mt-1 text-base">
-                  {c.stars} stars, merged {c.merged}
+                  {c.stars} GitHub stars, accepted {c.merged}
                 </p>
               </div>
               <p className="max-w-2xl text-lg leading-relaxed">
                 {c.summary}
-                {c.coAuthored && ' Co-authored, and landed by a maintainer.'}
+                {c.coAuthored && ' I started it and am credited as co-author. One of the project’s maintainers finished it.'}
               </p>
             </a>
           ))}

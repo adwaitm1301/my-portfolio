@@ -7,7 +7,7 @@ const siteStructure = [
   {
     title: 'Home',
     href: '/',
-    description: 'Hero, about snapshot, featured work',
+    description: 'Introduction, about me and my work',
   },
   {
     title: 'About',
@@ -22,7 +22,7 @@ const siteStructure = [
   {
     title: 'Impact',
     href: '/impact',
-    description: 'Merged pull requests and live GitHub activity',
+    description: 'Accepted code changes and my latest projects',
   },
 ]
 
@@ -38,7 +38,7 @@ export default function SitemapContent() {
           Sitemap
         </h1>
         <p className="mt-3 text-neutral-400">
-          Full structure of the site. Jump to any section.
+          Every page on this site. Jump to any of them.
         </p>
       </motion.div>
 

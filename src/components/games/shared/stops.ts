@@ -62,7 +62,7 @@ export const stops: Stop[] = [
     ],
   },
   {
-    name: 'Kinara Road',
+    name: 'CSMT',
     title: 'Caught the local',
     body: 'Lunch will be on time. About your driver: I’m Adwait, I study computer science at BITS Pilani in the class of 2029, and I’m looking for research-focused ML internships.',
     links: [

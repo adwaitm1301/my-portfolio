@@ -7,37 +7,37 @@ const FAQS: FAQItem[] = [
   {
     question: 'What projects have you shipped?',
     answer:
-      'Argue Back, a Chrome extension that audits AI answers in place. Cooperation Arena, a multi-agent prisoner\u2019s dilemma simulation in plain Java. A client site with a scored self assessment. And AntarYatra, a mental wellness platform I built solo and have since retired. Loophole Finder, my current research, uses the Z3 solver to close gaps in policy logic written by language models.',
+      'Argue Back, a Chrome extension that checks AI answers. Cooperation Arena, an experiment on trust written in Java. A website for a coaching business, with a study self test. And AntarYatra, a wellbeing app I built on my own and have since closed. Right now I am working on Loophole Finder, research that finds mistakes when AI turns written rules into computer logic.',
   },
   {
     question: 'Can I see your code?',
     answer:
-      'All of it is on GitHub at adwaitm1301, including four pull requests merged into projects I did not start: Apache Superset, OpenAI Whisper, ffn and book-to-skill. Each of those links to the pull request, so you can read exactly what changed.',
+      'Yes, it is all on GitHub under adwaitm1301. That includes four changes I made or co-wrote for other people’s public projects, all accepted: Apache Superset, OpenAI Whisper, ffn and book-to-skill. Each one has a link, so you can see exactly what changed.',
   },
   {
     question: 'What are you currently learning?',
     answer:
-      'Deep learning architectures beyond the basics: attention, transformers, and how they actually behave when you train them. Model optimization and inference speed. Getting better at the systems side of ML, from data pipelines to deployment.',
+      'Deep learning beyond the basics, especially transformers (the design behind tools like ChatGPT) and how they behave while training. I am also learning to make models faster, and how to get them from raw data to a working product.',
   },
   {
     question: 'What made you interested in ML?',
     answer:
-      'It is the rare field where you cannot fool yourself. A model either generalizes on data it has never seen or it does not, and the metrics tell you which. Building AntarYatra taught me that the interesting problems are not the architecture, they are the messy parts: data quality, evaluation, and making it work outside a notebook. Loophole Finder comes from the same instinct: making what an LLM writes hold up to a solver.',
+      'You cannot fool yourself in it. A model either works on data it has never seen or it does not, and the numbers tell you which. Building AntarYatra taught me that the hard part is often not the model itself. It is messy data, fair testing, and making it work for real users.',
   },
   {
     question: 'How do I connect with you?',
     answer:
-      'Email or Calendly. Respond within 24 hours. Interested in research-focused internships, open source collaboration, or just talking about interesting CS and ML problems.',
+      'Send an email or book a call. I reply within 24 hours. I am happy to talk about research internships, open source work, or interesting computer science problems.',
   },
   {
     question: 'What internships are you looking for?',
     answer:
-      'Research-focused ML and software internships. I graduate in 2029, so I am looking for work where I can go deep on a hard problem rather than pick up small tickets. Based in Mumbai, happy to work remotely.',
+      'Machine learning and software internships with a research side. I graduate in 2029, so I want to spend real time on one hard problem instead of small odd tasks. I am based in Mumbai and happy to work remotely.',
   },
   {
     question: 'What do you want to build long-term?',
     answer:
-      'Deep learning systems that hold up outside a demo: accurate, fast, and useful to real people. Still exploring whether that looks like startups, research, or a larger team. The technical challenge matters more than the format.',
+      'AI that works outside a demo: accurate, fast and useful to real people. I am still deciding whether that means a startup, research or a bigger team. The problem matters more to me than the setting.',
   },
 ]
 

@@ -8,7 +8,7 @@ const GAMES = [
     alt: 'A black and yellow taxi on Marine Drive at sunset, with the Sea Link across the bay',
     color: '#ff9a62',
     title: 'Seven fares before dark',
-    text: 'Drive a black and yellow taxi around a small Mumbai. Each passenger is one of my projects, and each wants a different kind of ride.',
+    text: 'Drive a black and yellow taxi around Mumbai. Each passenger is one of my projects, and each wants a different kind of ride.',
   },
   {
     href: '/journey/train',
@@ -17,7 +17,7 @@ const GAMES = [
     alt: 'Two Grand Prix cars racing through the streets of Monaco',
     color: '#c5d67c',
     title: 'Seven cars, one Grand Prix',
-    text: 'Line up on a real circuit against seven neural network drivers, from clumsy to sharp. Each of them learned to drive by crashing.',
+    text: 'Line up on a real circuit against seven AI drivers, from clumsy to sharp. Each of them learned to drive by crashing.',
   },
   {
     href: '/journey/draw',
@@ -26,7 +26,7 @@ const GAMES = [
     alt: 'A doodle of a clock on a sketch pad beside the 28 by 28 pixel version a network sees',
     color: '#f3cd52',
     title: 'Fool the AI',
-    text: 'Draw something, watch a network I trained recognise it, then change its mind with as little ink as you can.',
+    text: 'Draw something, watch an AI I trained guess what it is, then change its mind with as little ink as you can.',
   },
 ]
 

@@ -6,20 +6,28 @@ import * as C from './city'
 import { AUNTY, CALLER, GIRL, LAD, MAN, STUDENT, TIFFIN, UNCLE, WOMAN, type Crowd, type Person } from './crowd'
 import type { Act } from './acts'
 import { HOOPS, SHAPES, WHEELS } from './fleet'
+import { DOORS } from './trains'
 
-/* Kinara Road: a suburban station at ground level, two platforms and two lines. */
+/* Chhatrapati Shivaji Maharaj Terminus: the domed front on the road, four platforms under arches. */
 
 const { FENCE, TRACKS } = C.STATION_YARD
 /** Where each platform's edge is, and which way its train runs. */
 const PLATFORMS = [
-  { back: FENCE + 1.6, edge: TRACKS[0] - 1.9, track: TRACKS[0], way: 1 },
-  { back: FENCE + 34, edge: TRACKS[1] + 1.9, track: TRACKS[1], way: -1 },
+  { back: FENCE + 1.6, edge: TRACKS[0] - 1.9, track: TRACKS[0], way: 1, to: 'Kalyan', local: 'कल्याण', folk: 85 },
+  { back: (TRACKS[1] + TRACKS[2]) / 2, edge: TRACKS[1] + 1.9, track: TRACKS[1], way: -1, to: 'Thane', local: 'ठाणे', folk: 40 },
+  { back: (TRACKS[1] + TRACKS[2]) / 2, edge: TRACKS[2] - 1.9, track: TRACKS[2], way: 1, to: 'Panvel', local: 'पनवेल', folk: 40 },
+  { back: TRACKS[3] + 12, edge: TRACKS[3] + 1.9, track: TRACKS[3], way: -1, to: 'Karjat', local: 'कर्जत', folk: 35 },
 ]
+export const BOUND = PLATFORMS.map((p) => p.to)
+const PAIRS = [[TRACKS[0], TRACKS[1]], [TRACKS[2], TRACKS[3]]]
+const END = TRACKS[TRACKS.length - 1]
 /** The stretch of platform with a roof, where trains stop. */
 const [HEAD, TAIL] = [-24, 100]
 const MIDDLE = (HEAD + TAIL) / 2
 const COACH = 13.9
 const COACHES = 8
+/** Every door along a standing train. */
+const GAPS = Array.from({ length: COACHES }, (_, k) => DOORS.map((d) => MIDDLE + (k - (COACHES - 1) / 2) * COACH + d)).flat()
 const BRIDGE_Z = 62
 
 /** Black lettering on yellow, in Marathi and English, as on the real boards. */
@@ -57,7 +65,7 @@ export function buildStation(b: Blocks, scene: THREE.Scene, font: string) {
   const stone = '#ded3c2'
 
   // ballast, sleepers and rails, running off into the haze at both ends
-  b.on('plaster').box((TRACKS[0] + TRACKS[1]) / 2, 0, mid, TRACKS[1] - TRACKS[0] + 3.8, 0.09, 900, '#6f645b')
+  for (const [a, c] of PAIRS) b.on('plaster').box((a + c) / 2, 0, mid, c - a + 3.8, 0.09, 900, '#6f645b')
   b.on('paint').finish(0.9)
   for (const x of TRACKS) for (let z = -300; z < 300; z += 0.85) b.box(x, 0.09, z, 2.4, 0.05, 0.24, '#4a3b30')
   b.finish(0.3, 0.85)
@@ -83,7 +91,7 @@ export function buildStation(b: Blocks, scene: THREE.Scene, font: string) {
   }
 
   // the footbridge: stairs up, across both lines, stairs down
-  const [left, right] = [TRACKS[0] - 6, TRACKS[1] + 6]
+  const [left, right] = [TRACKS[0] - 6, END + 6]
   b.on('paint').finish(0.5, 0.55).box((left + right) / 2, 6.1, BRIDGE_Z, right - left, 0.25, 3, steel)
   for (const s of [-1, 1]) {
     for (let x = left; x <= right; x += 1.55) b.box(x, 6.35, BRIDGE_Z + s * 1.45, 0.09, 1.25, 0.09, steel)
@@ -99,33 +107,109 @@ export function buildStation(b: Blocks, scene: THREE.Scene, font: string) {
   // overhead wires
   b.finish(0.45, 0.7)
   for (let z = -240; z <= 240; z += 30) {
-    for (const x of [TRACKS[0] - 2.4, TRACKS[1] + 2.4]) b.box(x, 0, z, 0.18, 5.6, 0.18, '#5b5e66')
-    b.box((TRACKS[0] + TRACKS[1]) / 2, 5.5, z, TRACKS[1] - TRACKS[0] + 4.8, 0.1, 0.1, '#5b5e66')
+    for (const [a, c] of PAIRS) {
+      for (const x of [a - 2.4, c + 2.4]) b.box(x, 0, z, 0.18, 5.6, 0.18, '#5b5e66')
+      b.box((a + c) / 2, 5.5, z, c - a + 4.8, 0.1, 0.1, '#5b5e66')
+    }
   }
   for (const x of TRACKS) b.box(x, 5.25, 0, 0.025, 0.025, 600, '#26272c')
 
-  // the railing along the road, broken only by the booking hall
+  // the railing along the road, broken by the station's front
   b.finish(0.55, 0.5)
-  for (let z = C.NORTH + 1; z < C.SOUTH - 1; z += 1.1) if (z < 28 || z > 52) b.box(FENCE, 0, z, 0.06, 1.15, 0.06, '#2f4d3e')
-  for (const [a, c] of [[C.NORTH + 1, 28], [52, C.SOUTH - 1]]) b.box(FENCE, 1.1, (a + c) / 2, 0.1, 0.08, c - a, '#2f4d3e').box(FENCE, 0.55, (a + c) / 2, 0.06, 0.06, c - a, '#2f4d3e')
+  for (let z = C.NORTH + 1; z < C.SOUTH - 1; z += 1.1) if (z < -4 || z > 84) b.box(FENCE, 0, z, 0.06, 1.15, 0.06, '#2f4d3e')
+  for (const [a, c] of [[C.NORTH + 1, -4], [84, C.SOUTH - 1]]) b.box(FENCE, 1.1, (a + c) / 2, 0.1, 0.08, c - a, '#2f4d3e').box(FENCE, 0.55, (a + c) / 2, 0.06, 0.06, c - a, '#2f4d3e')
 
-  // the booking hall: three arches, a clock and the name
-  b.on('plaster').box(FENCE, 4.2, 40, 2.6, 2.6, 24, '#c9795a').box(FENCE, 6.8, 40, 3, 0.35, 24.8, stone).box(FENCE, 3.9, 40, 3, 0.35, 24.4, stone)
-  for (const z of [28.6, 36.2, 43.8, 51.4]) b.box(FENCE, 0, z, 2.2, 4, 1.2, '#c9795a')
-  b.box(FENCE, 7.1, 40, 2.4, 2.2, 6, '#c9795a').box(FENCE, 9.3, 40, 2.8, 0.3, 6.6, stone)
-  b.on('paint').finish(0.4, 0, 1.6).add(new THREE.CylinderGeometry(0.85, 0.85, 0.12, 28), '#fff0cf', place(FENCE - 1.26, 8.2, 40, 0, 0, Math.PI / 2))
-  b.finish(0.6).box(FENCE - 1.36, 8.2, 40, 0.05, 0.65, 0.07, '#1a1512').box(FENCE - 1.36, 8.17, 40.22, 0.05, 0.07, 0.45, '#1a1512')
+  // the front: two wings of carved stone, pointed arches, and the great dome over the way in
+  const basalt = '#b98a62'
+  const pale = '#e6d3b3'
+  const front = FENCE - 2
+  const arch = (x: number, y: number, z: number, w: number, h: number) => {
+    const o = new THREE.Shape()
+    o.moveTo(-w, 0)
+    o.lineTo(w, 0)
+    o.lineTo(w, h * 0.62)
+    o.quadraticCurveTo(w * 0.8, h * 0.9, 0, h)
+    o.quadraticCurveTo(-w * 0.8, h * 0.9, -w, h * 0.62)
+    b.on('plaster').add(new THREE.ShapeGeometry(o), pale, place(x - 0.05, y - 0.14, z, 0, -Math.PI / 2, 0, 1.3, 1.14, 1))
+    b.on('paint').finish(0.3, 0, 1.4).add(new THREE.ShapeGeometry(o), '#e89a45', place(x - 0.09, y, z, 0, -Math.PI / 2))
+  }
+  const dome = (x: number, y: number, z: number, s: number) => {
+    b.on('plaster').add(new THREE.CylinderGeometry(s, s * 1.06, s * 1.4, 12), basalt, place(x, y + s * 0.7, z)).add(new THREE.CylinderGeometry(s * 1.2, s * 1.1, s * 0.2, 12), pale, place(x, y + s * 1.45, z))
+    b.on('paint').finish(0.55, 0.35).add(new THREE.SphereGeometry(s * 1.05, 18, 10, 0, 6.3, 0, 1.6), '#7d6f62', place(x, y + s * 1.5, z, 0, 0, 0, 1, 1.4, 1)).add(new THREE.ConeGeometry(s * 0.12, s * 1.4, 6), '#d9b36a', place(x, y + s * 3.5, z))
+  }
+  for (const z of [12, 68]) {
+    b.on('plaster').box(FENCE - 0.25, 0, z, 3.5, 10, 32, basalt)
+    for (const y of [4.6, 9.7]) b.box(FENCE - 0.25, y, z, 4.1, 0.42, 32.6, pale)
+    b.on('paint').finish(0.6).box(FENCE - 0.25, 10.1, z, 2.6, 1.1, 30, '#8d5a44')
+    for (let k = -4; k <= 4; k++) {
+      arch(front, 0.6, z + k * 3.4, 1, 3.4)
+      arch(front, 5.4, z + k * 3.4, 0.75, 3.2)
+    }
+  }
+  b.on('plaster')
+  for (const z of [28.6, 36.2, 43.8, 51.4]) b.box(FENCE, 0, z, 2.2, 4, 1.2, basalt)
+  b.box(FENCE, 4, 40, 3.6, 9, 24, basalt).box(FENCE, 3.9, 40, 4, 0.35, 24.4, pale).box(FENCE, 12.8, 40, 4.2, 0.45, 25, pale)
+  for (let k = -3; k <= 3; k++) arch(FENCE - 1.82, 5, 40 + k * 3.1, 0.8, 4.2)
+  // the gable and its clock
+  b.on('plaster').box(FENCE, 13.2, 40, 3, 4.6, 7, basalt).box(FENCE, 17.8, 40, 3.4, 0.35, 7.6, pale)
+  b.on('paint').finish(0.4, 0, 1.6).add(new THREE.CylinderGeometry(1.5, 1.5, 0.12, 30), '#fff0cf', place(FENCE - 1.56, 15.6, 40, 0, 0, Math.PI / 2))
+  b.finish(0.6).box(FENCE - 1.66, 15.6, 40, 0.05, 1.15, 0.1, '#1a1512').box(FENCE - 1.66, 15.56, 40.38, 0.05, 0.1, 0.8, '#1a1512')
+  dome(FENCE, 18.1, 40, 3.2)
+  for (const z of [27, 53]) dome(FENCE - 0.2, 13, z, 1.3)
+  for (const z of [-3.2, 27.2, 52.8, 83.2]) {
+    b.on('plaster').box(FENCE - 0.4, 0, z, 3.9, 13.4, 1.8, basalt)
+    dome(FENCE - 0.4, 13.4, z, 0.8)
+  }
+  // the great arches of the train shed
+  b.on('paint').finish(0.45, 0.6)
+  const span = END + 12 - (FENCE + 1.6)
+  for (let z = HEAD; z <= TAIL; z += 15.5) b.add(new THREE.TorusGeometry(span / 2, 0.28, 6, 48, Math.PI), '#3d5a6c', place(FENCE + 1.6 + span / 2, 4.6, z, 0, 0, 0, 1, 0.34, 1))
+  for (const x of [0.22, 0.5, 0.78]) b.box(FENCE + 1.6 + span * x, 4.6 + (span / 2) * 0.34 * Math.sin(Math.acos(1 - 2 * x)) - 0.1, (HEAD + TAIL) / 2, 0.2, 0.2, TAIL - HEAD, '#3d5a6c')
 
   const hang = (m: THREE.Object3D, x: number, y: number, z: number, yaw: number) => {
     m.position.set(x, y, z)
     m.rotation.y = yaw
     scene.add(m)
   }
-  hang(board(font, ['किनारा रोड', 'KINARA ROAD'], 11, 2.4), FENCE - 1.34, 5.5, 40, -Math.PI / 2)
-  for (const p of PLATFORMS)
-    for (const z of [HEAD + 15, MIDDLE - 4, TAIL - 17]) hang(board(font, ['किनारा रोड', 'KINARA ROAD'], 4.2, 1.15), p.back + (p.edge - p.back) * 0.5, 3.25, z, Math.PI / 2)
-  PLATFORMS.forEach((p, i) => hang(board(font, [`PLATFORM ${i + 1}`, i ? 'Churchgate · चर्चगेट' : 'Virar · विरार'], 2.8, 0.85, '#14202b', '#ffb53f'), (p.back + p.edge) / 2, 3.2, 8, 0))
-  hang(board(font, ['TICKETS · तिकीट'], 4.6, 0.7, '#14202b', '#ffffff'), FENCE - 1.34, 3.3, 40, -Math.PI / 2)
+  const name = ['छत्रपती शिवाजी महाराज टर्मिनस', 'CHHATRAPATI SHIVAJI MAHARAJ TERMINUS']
+  hang(board(font, name, 20, 2.3), FENCE - 1.86, 11.4, 40, -Math.PI / 2)
+  PLATFORMS.forEach((p, i) => {
+    for (const z of [HEAD + 15, TAIL - 17]) hang(board(font, ['सीएसएमटी', 'CSMT'], 3.2, 1.3), p.back + (p.edge - p.back) * 0.5, 3.3, z, Math.PI / 2)
+    hang(board(font, [`PLATFORM ${i + 1}`, `${p.to} · ${p.local}`], 2.8, 0.85, '#14202b', '#ffb53f'), p.back + (p.edge - p.back) * 0.5, 3.2, 8, 0)
+  })
+  hang(board(font, ['TICKETS · तिकीट'], 4.6, 0.7, '#14202b', '#ffffff'), FENCE - 1.86, 3.5, 40, -Math.PI / 2)
+
+  // platform furniture: snack stalls, benches, bins and the big clocks
+  const [wood, red] = ['#8a5a36', '#c0392b']
+  for (const f of C.PLATFORM) {
+    if (f.kind === 'stall') {
+      b.on('paint').finish(0.7).box(f.x, 0.1, f.z, 1.2, 1.05, 2.2, '#2f6f8f').box(f.x, 1.15, f.z, 1.4, 0.07, 2.4, '#c9ccd0')
+      for (const s of [-1, 1]) for (const o of [-1, 1]) b.box(f.x + s * 0.6, 1.2, f.z + o * 1.08, 0.07, 1.35, 0.07, '#44474d')
+      b.box(f.x, 2.55, f.z, 1.7, 0.09, 2.7, red).finish(0.4, 0, 1.8).box(f.x + 0.86, 2.2, f.z, 0.03, 0.34, 2.3, '#ffd45e')
+      b.finish(0.5, 0.2)
+      for (let k = -3; k <= 3; k++) b.add(new THREE.CylinderGeometry(0.11, 0.09, 0.26, 8), ['#d9942b', '#b8432f', '#6e9b3a'][(k + 3) % 3], place(f.x + 0.3, 1.35, f.z + k * 0.28))
+      b.add(new THREE.CylinderGeometry(0.26, 0.2, 0.3, 10), '#a9adb3', place(f.x - 0.25, 1.37, f.z - 0.6))
+    } else {
+      b.on('paint').finish(0.6)
+      for (let k = 0; k < 3; k++) b.box(f.x - 0.18 + k * 0.18, 0.55, f.z, 0.14, 0.06, 2.4, wood)
+      for (let k = 0; k < 2; k++) b.box(f.x - 0.3, 0.8 + k * 0.22, f.z, 0.06, 0.15, 2.4, wood)
+      b.finish(0.4, 0.7)
+      for (const o of [-1.05, 0, 1.05]) b.box(f.x, 0.1, f.z + o, 0.5, 0.46, 0.08, '#3a3d44').box(f.x - 0.32, 0.55, f.z + o, 0.06, 0.55, 0.06, '#3a3d44')
+      b.finish(0.6).box(f.x, 0.1, f.z + 1.6, 0.42, 0.75, 0.42, '#2f7d4f')
+    }
+  }
+  for (const p of PLATFORMS) {
+    const x = (p.back + p.edge) / 2
+    for (const z of [HEAD + 26, TAIL - 30]) {
+      b.on('paint').finish(0.4, 0.6).box(x, 3.6, z, 0.06, 0.55, 0.06, '#2c2d33')
+      b.add(new THREE.CylinderGeometry(0.42, 0.42, 0.18, 20), '#2c2d33', place(x, 3.25, z, Math.PI / 2))
+      b.finish(0.5, 0, 1.4).add(new THREE.CylinderGeometry(0.35, 0.35, 0.21, 20), '#fdf3da', place(x, 3.25, z, Math.PI / 2))
+      for (const s of [-1, 1]) b.finish(0.6).box(x, 3.22, z + s * 0.115, 0.035, 0.26, 0.01, '#17140f').box(x + 0.08, 3.23, z + s * 0.115, 0.18, 0.035, 0.01, '#17140f')
+    }
+    // white dashes where the doors will stop
+    b.on('paint').finish(0.8)
+    for (const z of GAPS) b.box(p.edge - p.way * 0.28, 0.115, z, 0.24, 0.012, 0.9, '#f3efe4')
+  }
 
   // autos waiting outside for whoever comes off the next train
   const r = rng(23)
@@ -154,6 +238,8 @@ interface Traveller {
 /** The trains and the people who use them. */
 export class Station {
   private trains: { mesh: THREE.Group; z: number; v: number; stop: number; state: 'in' | 'halt' | 'out' | 'gone'; t: number; side: number }[] = []
+  /** The lit boards over each platform, saying where the next one goes and when. */
+  private boards: { cv: HTMLCanvasElement; map: THREE.CanvasTexture; said: string }[] = []
   private folk: Traveller[] = []
   private r = rng(41)
   /** Metres to the closest train that is on the move or standing. */
@@ -171,12 +257,36 @@ export class Station {
   /** Called as a train pulls in, with its platform. */
   arriving: (platform: number) => void = () => {}
 
-  constructor(scene: THREE.Scene, private crowd: Crowd, coach: THREE.BufferGeometry, material: THREE.Material) {
+  constructor(scene: THREE.Scene, private crowd: Crowd, coaches: THREE.BufferGeometry[][], material: THREE.Material, private font: string) {
+    PLATFORMS.forEach((p) => {
+      const cv = document.createElement('canvas')
+      ;[cv.width, cv.height] = [512, 160]
+      const map = new THREE.CanvasTexture(cv)
+      map.colorSpace = THREE.SRGBColorSpace
+      map.anisotropy = 8
+      const face = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.31), new THREE.MeshBasicMaterial({ map }))
+      for (const z of [HEAD + 40, TAIL - 45]) {
+        for (const yaw of [0, Math.PI]) {
+          const m = face.clone()
+          m.position.set((p.back + p.edge) / 2, 3.35, z + (yaw ? -0.03 : 0.03))
+          m.rotation.y = yaw
+          scene.add(m)
+        }
+      }
+      this.boards.push({ cv, map, said: '' })
+    })
     PLATFORMS.forEach((p, side) => {
       const mesh = new THREE.Group()
       for (let k = 0; k < COACHES; k++) {
-        const m = new THREE.Mesh(coach, material)
-        m.receiveShadow = true
+        // the full coach close up, the plain one further off
+        const m = new THREE.LOD()
+        coaches[k].forEach((shape, i) => {
+          const level = new THREE.Mesh(shape, material)
+          level.receiveShadow = true
+          m.addLevel(level, i * 48)
+        })
+        // the first cab faces the other way
+        if (k === 0) m.rotation.y = Math.PI
         m.position.z = (k - (COACHES - 1) / 2) * COACH
         mesh.add(m)
       }
@@ -184,13 +294,13 @@ export class Station {
       scene.add(mesh)
       // the first is standing at the platform when you arrive, the second is on its way
       const train = { mesh, z: MIDDLE, v: 0, stop: MIDDLE, state: 'halt' as const, t: 9, side }
-      this.trains.push(side ? { ...train, state: 'gone' as const, t: 12, z: MIDDLE + 420 } : train)
+      this.trains.push(side ? { ...train, state: 'gone' as const, t: [0, 12, 5, 21][side], z: MIDDLE + 420 * -p.way } : train)
     })
 
     const bodies = [MAN, MAN, WOMAN, STUDENT, AUNTY, UNCLE, TIFFIN, GIRL, LAD, CALLER]
     const acts: Act[] = ['stand', 'stand', 'stand', 'text', 'talk', 'call']
     PLATFORMS.forEach((p, side) => {
-      for (let i = 0; i < 100; i++) {
+      for (let i = 0; i < p.folk; i++) {
         const deep = 0.9 + this.r() ** 1.2 * Math.min(6.4, Math.abs(p.edge - p.back) - 1.4)
         const home = { x: p.edge - p.way * deep, z: MIDDLE + (this.r() - this.r()) * 56 }
         const then = acts[Math.floor(this.r() * acts.length)]
@@ -216,9 +326,8 @@ export class Station {
   /** The door of a coach nearest to this spot, on the platform's side of the train. */
   private door(side: number, z: number) {
     const p = PLATFORMS[side]
-    const first = MIDDLE - ((COACHES - 1) / 2) * COACH
-    const at = first + Math.round((z - first) / (COACH / 2)) * (COACH / 2)
-    return { x: p.edge + p.way * 0.25, z: Math.min(first + (COACHES - 1) * COACH, Math.max(first, at)) }
+    const at = GAPS.reduce((best, g) => (Math.abs(g - z) < Math.abs(best - z) ? g : best))
+    return { x: p.edge + p.way * 0.25, z: at }
   }
 
   private move(dt: number) {
@@ -310,7 +419,30 @@ export class Station {
     }
   }
 
+  private show() {
+    for (const t of this.trains) {
+      const p = PLATFORMS[t.side]
+      const board = this.boards[t.side]
+      // the run in from the haze takes about thirty seconds
+      const when = t.state === 'halt' ? 'AT THE PLATFORM' : t.state === 'in' ? 'ARRIVING NOW' : t.state === 'out' ? 'LEAVING' : `NEXT IN ${Math.max(1, Math.ceil((t.t + 30) / 10) * 10)} SEC`
+      if (when === board.said) continue
+      board.said = when
+      const c = board.cv.getContext('2d')!
+      c.fillStyle = '#0b0d10'
+      c.fillRect(0, 0, 512, 160)
+      c.textBaseline = 'middle'
+      c.fillStyle = '#ffb53f'
+      c.font = `800 62px ${this.font}, "Nirmala UI", sans-serif`
+      c.fillText(`${t.side + 1}  ${p.to.toUpperCase()}  ${p.local}`, 22, 52, 468)
+      c.fillStyle = t.state === 'halt' ? '#59e08a' : '#e9e4da'
+      c.font = `700 46px ${this.font}, sans-serif`
+      c.fillText(when, 22, 118, 468)
+      board.map.needsUpdate = true
+    }
+  }
+
   step(dt: number) {
     this.move(dt)
+    this.show()
   }
 }

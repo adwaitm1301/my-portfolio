@@ -62,11 +62,11 @@ export default function GitHubStats() {
         <Reveal>
           <div className="flex items-center gap-3 mb-4">
             <h2 className="font-display text-5xl font-normal tracking-[-0.04em] md:text-7xl">
-              Repositories
+              My code
             </h2>
           </div>
           <p className="mb-16 font-serif italic text-lg text-neutral-400">
-            Pulled live from the GitHub API. Nothing curated, nothing staged.
+            My latest public projects, loaded live from GitHub.
           </p>
         </Reveal>
 

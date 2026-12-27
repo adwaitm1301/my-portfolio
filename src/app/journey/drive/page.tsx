@@ -3,7 +3,7 @@ import DriveGame from '@/components/games/drive/DriveGame'
 
 export const metadata: Metadata = {
   title: 'Seven fares before dark',
-  description: 'Drive a black and yellow taxi around a small Mumbai at sunset, where every passenger is one of my projects.',
+  description: 'Drive a black and yellow taxi around Mumbai at sunset, where every passenger is one of my projects.',
 }
 
 export default function DrivePage() {

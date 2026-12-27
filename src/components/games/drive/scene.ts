@@ -13,7 +13,10 @@ import { buildDecor } from './decor'
 import { buildPandal, Festival } from './festival'
 import { Rain } from './rain'
 import { Sky } from './sky'
-import { buildStation, Station } from './station'
+import { BOUND, buildStation, Station } from './station'
+import { localCoach, metroCoach } from './trains'
+import * as N from './north'
+import { OnFoot } from './walker'
 import { Cast } from './cast'
 import { buildLandmarks } from './landmarks'
 import { AUNTY, CLERK, Crowd, GIRL, LAD, STUDENT, TIFFIN, UNCLE, type Person } from './crowd'
@@ -38,13 +41,13 @@ interface Events {
   music(what: 'toggle' | 'next'): void
   map(): void
   weather(raining: boolean): void
-  frame(f: { seen: ReadonlySet<string>; time: string; angle: number | null; far: number; target: string; speed: number; clock: string; x: number; z: number; a: number }): void
+  frame(f: { seen: ReadonlySet<string>; step: 'Get out' | 'Get in' | ''; time: string; angle: number | null; far: number; target: string; speed: number; clock: string; x: number; z: number; a: number }): void
 }
 const DT = 1 / 60
 const STILL = { turn: 0, gas: 0, hand: false }
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 const HAZE = 0.00165
-const SOLID = [...C.SOLID, ...C.FURNITURE, ...C.ENDS]
+const SOLID = [...C.SOLID, ...C.FURNITURE, ...C.ENDS, ...C.CAB_ONLY, ...N.SOLID]
 /** Who is waiting at which stop. */
 const WAITING: Record<number, number> = { 1: GIRL, 5: LAD, 2: STUDENT, 6: CLERK, 3: UNCLE, 4: AUNTY, 8: TIFFIN }
 
@@ -57,9 +60,11 @@ export class DriveScene extends Stage {
   private neon: (night: number) => void = () => {}
   private muted = false
   private seen = new Set<string>()
+  private foot!: OnFoot
+  private north!: N.North
   private sky: Sky
   private station: Station
-  private coach!: THREE.BufferGeometry
+  private coaches!: THREE.BufferGeometry[][]
   private pools!: THREE.InstancedMesh
   private shaded = DUSK.sun.clone()
   view: View = { phase: 'intro', done: [], fare: null, card: null, task: '' }
@@ -113,7 +118,8 @@ export class DriveScene extends Stage {
     this.ground()
     this.houses()
     this.landmarks()
-    this.shade(125, -12, 290)
+    this.suburbs()
+    this.shade(165, -12, 325)
 
     const shell = new THREE.Mesh(carShape('taxi', '', false).geometry(), look.m.paint)
     const tyre = wheelShape().geometry()
@@ -177,14 +183,16 @@ export class DriveScene extends Stage {
     const flock = new Flock(this.crowd, this.body)
     this.life = { match: new Match(this.crowd), flock, herd: new Herd(this.crowd, this.traffic) }
     this.crowd.scripts.push((dt) => this.life.match.step(dt))
-    this.station = new Station(this.scene, this.crowd, this.coach, look.m.paint)
+    this.station = new Station(this.scene, this.crowd, this.coaches, look.m.paint, this.font)
     this.festival = new Festival(this.scene, this.crowd)
+    N.peopleNorth(this.crowd)
+    this.foot = new OnFoot(this.crowd, this.wheel, (x, z, nx, nz) => this.inTheWay(x, z, nx, nz))
     this.station.arriving = (i) => {
       // only worth saying to somebody who is there to hear it
-      if (this.view.phase !== 'drive' || Math.hypot(this.x - C.STATION_YARD.FENCE, this.z - 40) > 70) return
+      if (this.view.phase !== 'drive' || Math.hypot(this.me.x - C.STATION_YARD.FENCE, this.me.z - 40) > 70) return
       this.sound.tone(660, 660, 0.3, 0.09)
       setTimeout(() => this.sound.tone(520, 520, 0.45, 0.09), 320)
-      const line = `Platform ${i + 1}: the ${i ? 'Churchgate' : 'Virar'} local is arriving.`
+      const line = `Platform ${i + 1}: the ${BOUND[i]} local is arriving.`
       this.on.say(line)
       if (!this.muted) this.around?.announce(line.replace(':', '.'))
     }
@@ -210,7 +218,8 @@ export class DriveScene extends Stage {
     }
     this.wheel.onKey = (k) => {
       if (this.view.phase !== 'drive') return
-      if (k === 'KeyH') this.horn()
+      if (k === 'KeyH' && !this.foot.out) this.horn()
+      if (k === 'KeyF') this.getOutOrIn()
       if (k === 'KeyR') this.reset()
       if (k === 'KeyM') this.on.music('toggle')
       if (k === 'KeyN') this.on.music('next')
@@ -628,23 +637,71 @@ export class DriveScene extends Stage {
     return g
   }
 
-  /** A Mumbai local, all twelve metres a coach. */
-  private locals() {
+  /** The rest of Mumbai, up the highway and across the bay. */
+  private suburbs() {
     const b = new Blocks()
-    b.finish(0.35, 0.35).add(slab(path([[-6.7, 0.5], [6.7, 0.5], [6.7, 3.2], [6.5, 3.65], [-6.5, 3.65], [-6.7, 3.2]]), 2.95, 0.16).applyMatrix4(place(0, 0, 0, 0, Math.PI / 2)), '#dcdcd8')
-    b.finish(0.4, 0.2).box(0, 0.62, 0, 2.99, 0.62, 13.3, '#4d2a73').box(0, 2.95, 0, 2.99, 0.2, 13.3, '#4d2a73')
-    b.finish(0.8).box(0, 0, -4.4, 2, 0.5, 2.4, '#1b1b1f').box(0, 0, 4.4, 2, 0.5, 2.4, '#1b1b1f')
-    for (const z of [-4.6, -1.5, 1.5, 4.6]) b.finish(0.3, 0, 1.5).box(0, 1.55, z, 3, 0.95, 1.5, '#e8b878').finish(0.4, 0.3).box(0, 1.55, z, 3.02, 0.95, 0.07, '#9a9a98')
-    for (const z of [-3.05, 0, 3.05]) b.finish(0.9, 0, 0.35).box(0, 0.7, z, 3.01, 2.2, 1.15, '#6a5038')
-    const g = (this.coach = b.geometry())
+    N.buildNorth(b, this.scene, this.font)
+    this.mesh(b)
+    this.north = new N.North(this.scene, this.look.m.paint, N.planeShape(new Blocks()))
+  }
+
+  /** Coaches for the locals at CSMT, and the metro going round on the viaduct. */
+  private locals() {
+    // a cab at each end, and the ladies' and first class coaches in their places between
+    const [cab, general, ladies, first] = (['cab', 'general', 'ladies', 'first'] as const).map((k, i) => [localCoach(k, 61 + i), localCoach(k, 61 + i, true)])
+    this.coaches = [cab, general, ladies, first, general, ladies, general, cab]
+    const [nose, middle] = [metroCoach(true), metroCoach(false)]
     for (let k = 0; k < 6; k++) {
-      const m = new THREE.Mesh(g, this.look.m.paint)
+      const m = new THREE.Mesh(k === 0 || k === 5 ? nose : middle, this.look.m.paint)
       m.receiveShadow = true
       m.position.z = k * 13.9
+      if (k === 0) m.rotation.y = Math.PI
       this.train.add(m)
     }
     this.train.position.set(C.RAIL, 8.45, 0)
     this.scene.add(this.train)
+  }
+
+  /* ---------- on foot ---------- */
+
+  /** Where the player is: in the cab, or walking. */
+  private get me(): { x: number; z: number } {
+    return this.foot.out ? this.foot : { x: this.x, z: this.z }
+  }
+
+  private get door_(): 'Get out' | 'Get in' | '' {
+    if (this.view.phase !== 'drive') return ''
+    if (this.foot.out) return Math.hypot(this.foot.x - this.x, this.foot.z - this.z) < 4 ? 'Get in' : ''
+    return !this.view.fare && !this.door && !this.wet && !N.lift(this.x, this.z) && Math.hypot(this.vx, this.vz) < 2 ? 'Get out' : ''
+  }
+
+  getOutOrIn() {
+    const what = this.door_
+    if (what === 'Get in') this.climbIn()
+    if (what !== 'Get out') return
+    if (!this.foot.leave({ x: this.x, z: this.z, a: this.a })) return this.on.say('No room to open the door here.')
+    this.vx = this.vz = this.lean = 0
+    this.yaw = this.a
+    this.sound.shot(0.12, 420, 0.09)
+    this.on.say('On foot. W to walk, Space to run, F by the cab to get back in.')
+  }
+
+  private climbIn() {
+    if (!this.foot.out) return
+    this.foot.enter()
+    this.yaw = this.a
+    this.sound.shot(0.14, 380, 0.1)
+  }
+
+  /** The parked cab and the traffic stop a walker who is heading into them. */
+  private inTheWay(x: number, z: number, nx: number, nz: number) {
+    const closer = (o: { x: number; z: number }, room: number) => {
+      const d = Math.hypot(o.x - nx, o.z - nz)
+      return d < room && d < Math.hypot(o.x - x, o.z - z)
+    }
+    const [c, s] = [Math.cos(this.a), Math.sin(this.a)]
+    if ([1.1, -1.1].some((o) => closer({ x: this.x + c * o, z: this.z + s * o }, 1.3))) return true
+    return this.traffic.rigs.some((g) => closer(g, 1.5))
   }
 
   /* ---------- jobs ---------- */
@@ -705,7 +762,7 @@ export class DriveScene extends Stage {
     // the long shadows are a picture, taken again when the sun has moved far enough
     if (this.shaded.angleTo(now.sun) > 0.1) {
       this.shaded.copy(now.sun)
-      this.shade(125, -12, 290)
+      this.shade(165, -12, 325)
     }
     slope(now.sun)
     const u = this.sea.uniforms
@@ -816,6 +873,7 @@ export class DriveScene extends Stage {
   /** Straight to the project, for people in a hurry. */
   read(id: number) {
     this.wheel.clear()
+    this.climbIn()
     this.left = []
     this.goal.visible = false
     this.set({ phase: 'card', card: id, fare: null, task: '', done: this.view.done.includes(id) ? this.view.done : [...this.view.done, id] })
@@ -835,6 +893,7 @@ export class DriveScene extends Stage {
   goTo(id: number) {
     const f = C.FARES.find((k) => k.id === id)
     if (!f) return
+    this.climbIn()
     if (this.view.fare) this.set({ fare: null, task: '' })
     this.left = []
     this.release()
@@ -863,7 +922,7 @@ export class DriveScene extends Stage {
     Object.assign(body, { x: this.x, z: this.z, a: this.a, v: f })
     this.traffic.foretell(body, this.lean * Math.min(1, Math.abs(f) / 6) * 1.6)
     const intro = this.view.phase === 'intro'
-    const eye = intro ? { x: C.coast(45) + 8, z: 45 } : { x: this.x, z: this.z, a: this.a }
+    const eye = intro ? { x: C.coast(45) + 8, z: 45 } : this.foot?.out ? { x: this.foot.x, z: this.foot.z, a: this.foot.a } : { x: this.x, z: this.z, a: this.a }
     this.traffic.eye = this.crowd.eye = eye
   }
 
@@ -893,6 +952,11 @@ export class DriveScene extends Stage {
   }
 
   private reset() {
+    if (this.foot.out) return this.climbIn()
+    if (this.z < C.NORTH) {
+      const at = N.road(this.x, this.z)
+      return this.place(at.x, at.z, this.a)
+    }
     const l = C.nearest(C.LINK, this.x, this.z)
     const r = !C.onLand(this.x, this.z) && l.d < 12 ? l : C.nearestRoad(this.x, this.z)
     this.place(r.x, r.z, this.a)
@@ -908,7 +972,7 @@ export class DriveScene extends Stage {
 
   /** Say what you are looking at, the first time you get close. */
   private sights() {
-    const at = C.LANDMARKS.find((l) => !this.seen.has(l.name) && Math.hypot(l.x - this.x, l.z - this.z) < l.near)
+    const at = C.LANDMARKS.find((l) => !this.seen.has(l.name) && Math.hypot(l.x - this.me.x, l.z - this.me.z) < l.near)
     if (!at) return
     this.seen.add(at.name)
     const [n, all] = [this.seen.size, C.LANDMARKS.length]
@@ -953,6 +1017,7 @@ export class DriveScene extends Stage {
   /** Where the arrow should point, if it is allowed to help. */
   private target(): { p: C.P | null; name: string } {
     const { fare } = this
+    if (this.foot.out) return { p: { x: this.x, z: this.z }, name: 'Your cab' }
     const close = (list: C.P[]) => list.reduce((a, b) => (Math.hypot(a.x - this.x, a.z - this.z) < Math.hypot(b.x - this.x, b.z - this.z) ? a : b))
     if (!fare) {
       const open = C.FARES.filter((f) => !this.view.done.includes(f.id))
@@ -983,6 +1048,7 @@ export class DriveScene extends Stage {
     this.life.flock.step(DT)
     this.train.position.z = 330 - ((this.clock * 24) % 760)
     this.station.step(DT)
+    this.north.step(DT, this.me)
     this.festival.step(DT)
     this.listen()
     this.horns()
@@ -999,6 +1065,12 @@ export class DriveScene extends Stage {
       this.x += this.vx * DT
       this.z += this.vz * DT
       if (this.wet > 1.5) this.reset()
+      return
+    }
+    // the cab waits where it was left
+    if (this.foot.out) {
+      this.vx = this.vz = 0
+      this.sights()
       return
     }
     const { door } = this
@@ -1107,12 +1179,15 @@ export class DriveScene extends Stage {
       }
       this.knock(hit.x, hit.z, hit.deep + 0.01, 0.05)
     }
+    this.north.bumps(this.x, this.z, this.a, (nx, nz, deep) => this.knock(nx, nz, deep, 0.15))
     Object.assign(body, { x: this.x, z: this.z, a: this.a })
     this.crowd.press((nx, nz, deep) => this.knock(nx, nz, deep, 0))
   }
 
   private edges() {
-    if (C.onLand(this.x, this.z)) return
+    if (C.onLand(this.x, this.z) || N.inside(this.x, this.z)) return
+    const shore = N.ashore(this.x, this.z)
+    if (shore.d < 2.5) return this.knock((shore.x - this.x) / shore.d, (shore.z - this.z) / shore.d, shore.d, 0.1)
     const l = C.nearest(C.LINK, this.x, this.z)
     const room = C.LINK_HALF - 1
     if (l.d <= room) return
@@ -1149,7 +1224,7 @@ export class DriveScene extends Stage {
   /** Keep the city's noises in step with where the cab is. */
   private listen() {
     if (!this.around) return
-    const { x, z } = this
+    const { x, z } = this.me
     const to = (p: C.P) => Math.hypot(p.x - x, p.z - z)
     const busy = Math.min(to({ x: C.STATION_YARD.FENCE, z: 40 }), to(C.GATE), to({ x: C.coast(z) + 3, z }) + 20, to({ x: 150, z: 40 }) + 15)
     this.around.step(DT, {
@@ -1170,8 +1245,11 @@ export class DriveScene extends Stage {
     const y = was.y + (this.y - was.y) * mix
     const speed = Math.hypot(this.vx, this.vz)
     const fwd = this.vx * Math.cos(a) + this.vz * Math.sin(a)
-    this.cab.position.set(x, y + 0.08, z)
-    this.cab.rotation.set(this.calm ? 0 : this.lean * Math.min(1, speed / 20) * 0.045, -a, 0)
+    const high = N.lift(x, z)
+    this.cab.position.set(x, y + 0.08 + high, z)
+    this.cab.rotation.order = 'YZX'
+    this.cab.rotation.set(this.calm ? 0 : this.lean * Math.min(1, speed / 20) * 0.045, -a, Math.atan2(N.lift(x + Math.cos(a) * 1.3, z + Math.sin(a) * 1.3) - high, 1.3))
+    this.north.draw()
     this.roll -= (fwd * dt) / 0.33
     this.wheels.forEach((w, i) => w.rotation.set(0, i < 2 ? -this.lean * 0.45 : 0, this.roll))
     this.sea.uniforms.t.value = this.clock
@@ -1179,17 +1257,24 @@ export class DriveScene extends Stage {
 
     const intro = this.view.phase === 'intro'
     const back = fwd < -2
-    this.yaw += wrap((back ? a + Math.PI : a) - this.yaw) * (1 - Math.exp(-dt * 5.5))
+    if (!this.foot.out) this.yaw += wrap((back ? a + Math.PI : a) - this.yaw) * (1 - Math.exp(-dt * 5.5))
     this.shake *= Math.exp(-dt * 7)
-    if (intro) {
+    const walk = this.foot.out ? this.foot.at(mix) : null
+    if (walk) {
+      this.yaw += wrap(walk.a - this.yaw) * (1 - Math.exp(-dt * 7))
+      this.camera.position.set(walk.x - Math.cos(this.yaw) * 4.6, 2.7, walk.z - Math.sin(this.yaw) * 4.6)
+      this.camera.lookAt(walk.x + Math.cos(this.yaw) * 4, 1.3, walk.z + Math.sin(this.yaw) * 4)
+    } else if (intro) {
       const t = this.calm ? 0 : Math.sin(this.clock * 0.09)
       this.camera.position.set(C.coast(112) + 3 + t * 5, 17 + t * 2, 112)
       this.camera.lookAt(-52 + t * 8, 11, -60)
     } else {
       const far = 7.4 + speed * 0.06
-      this.camera.position.set(x - Math.cos(this.yaw) * far, 2.75, z - Math.sin(this.yaw) * far)
+      const [cx, cz] = [x - Math.cos(this.yaw) * far, z - Math.sin(this.yaw) * far]
+      this.camera.position.set(cx, 2.75 + Math.max(high, N.lift(cx, cz)), cz)
       if (!this.calm) this.camera.position.y += Math.sin(this.clock * 70) * this.shake * 0.35
-      this.camera.lookAt(x + Math.cos(this.yaw) * 7, 1.35, z + Math.sin(this.yaw) * 7)
+      const [ax, az] = [x + Math.cos(this.yaw) * 7, z + Math.sin(this.yaw) * 7]
+      this.camera.lookAt(ax, 1.35 + N.lift(ax, az), az)
     }
     const fov = intro ? 48 : 58 + (this.calm ? 0 : speed * 0.42)
     this.camera.fov += (fov - this.camera.fov) * Math.min(1, dt * 5)
@@ -1226,20 +1311,22 @@ export class DriveScene extends Stage {
     this.cast.draw(dt, mix, this.camera, { x, y, z, a })
 
     const { p, name } = this.target()
+    const me = walk ?? { x, z, a }
     let clock = ''
     if (j?.kind === 'rush') clock = `${Math.ceil(this.timer)} s left`
     if (j?.kind === 'follow') clock = `${Math.max(0, Math.ceil(j.seconds - this.near))} s together to go`
     this.on.frame({
       seen: this.seen,
       time: this.sky.clock,
-      angle: p ? wrap(Math.atan2(p.z - z, p.x - x) - this.yaw) : null,
-      far: p ? Math.round(Math.hypot(p.x - x, p.z - z)) : 0,
+      step: this.door_,
+      angle: p ? wrap(Math.atan2(p.z - me.z, p.x - me.x) - this.yaw) : null,
+      far: p ? Math.round(Math.hypot(p.x - me.x, p.z - me.z)) : 0,
       target: name,
       speed: Math.round(speed * 3.2),
       clock,
-      x,
-      z,
-      a,
+      x: me.x,
+      z: me.z,
+      a: me.a,
     })
   }
 

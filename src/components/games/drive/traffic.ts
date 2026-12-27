@@ -1,3 +1,4 @@
+import { busy } from './city'
 import { find, LANES, type Lane, type Spot } from './lanes'
 import { clamp, rng } from '../shared/rand'
 
@@ -214,6 +215,8 @@ export class Traffic {
     const u = clamp(h.roam[0] + r() * (h.roam[1] - h.roam[0]), -l.mid + h.wide + 0.1, l.left - h.wide - 0.25)
     find([l], s, u, here)
     if (!ok(here.x, here.z)) return false
+    // more of them turn up where the town is packed
+    if (!on && r() > busy(here.x, here.z) ** 1.6) return false
     const box = { x: here.x, z: here.z, a: here.a, long: h.long + 1.5, wide: h.wide + 0.2 }
     for (const o of this.rigs) if (o !== rig && o.way.length && touch(box, o, 0.2)) return false
     for (const o of this.others) if (touch(box, o, 3)) return false
@@ -498,7 +501,7 @@ export class Traffic {
 
   private recycle(g: Rig) {
     const d = this.off(g.x, g.z)
-    const lost = d > FAR || (g.held > 12 && d > 40)
+    const lost = d > FAR || (g.held > 12 && d > 40) || (d > 60 && this.r() > busy(g.x, g.z) * 2.4)
     if (!lost || !this.hidden(g.x, g.z)) return
     for (let k = 0; k < 14; k++)
       if (

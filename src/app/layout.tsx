@@ -38,7 +38,7 @@ export const metadata: Metadata = {
     template: '%s | Adwait M.',
   },
   description:
-    'Undergrad @ BITS Pilani. I build machine learning and deep learning systems, and tools like Argue Back, with merged pull requests in Apache Superset and OpenAI Whisper.',
+    'Student at BITS Pilani. I build machine learning projects like Argue Back, and my code is part of Apache Superset and OpenAI Whisper.',
   keywords: [
     'Adwait M',
     'machine learning',
@@ -54,13 +54,13 @@ export const metadata: Metadata = {
     siteName: 'Adwait M.',
     title: 'Adwait M. | Building AI systems that actually learn',
     description:
-      'Undergrad @ BITS Pilani. I build machine learning and deep learning systems, from model training through production deployment.',
+      'Student at BITS Pilani. I build machine learning systems, from training the model to putting it online.',
   },
   twitter: {
     card: 'summary_large_image',
     title: 'Adwait M. | Building AI systems that actually learn',
     description:
-      'Undergrad @ BITS Pilani. I build machine learning and deep learning systems, from model training through production deployment.',
+      'Student at BITS Pilani. I build machine learning systems, from training the model to putting it online.',
   },
   robots: {
     index: true,

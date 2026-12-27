@@ -57,7 +57,7 @@ export default function Hero() {
       <Portrait />
 
       <div className="h-merged">
-        <p>Code merged into</p>
+        <p>My code is now part of</p>
         <ul className="font-display">
           {merged.map(({ name, url }) => (
             <li key={name}>

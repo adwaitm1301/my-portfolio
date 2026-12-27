@@ -80,7 +80,7 @@ export default function NotFound() {
         className="mt-8 text-center"
       >
         <p className="font-serif text-2xl italic text-neutral-300 md:text-3xl">
-          This one didn&apos;t converge.
+          This page got lost.
         </p>
         <p className="mt-3 text-sm text-neutral-400 md:text-base">
           The page you&apos;re looking for isn&apos;t here.
