@@ -247,66 +247,67 @@ export default function DrawGame() {
     <div className="play w-page" data-step={step}>
       <Bar here="/journey/draw" />
       <main className="w-main">
-        <div className="w-left">
-          <header>
-            <h1>{won ? 'Fooled it' : step === 'fool' ? 'Now fool it' : word ? `Draw ${a(word)}` : 'Draw something'}</h1>
-            <p aria-live="polite">
-              {state === 'broken'
-                ? 'The network didn’t load. Refresh the page to try again.'
-                : won
-                  ? `You still see ${a(won.word)}. It sees ${a(won.became)}. That took ${pct(won.extra)} extra ink.`
-                  : step === 'fool'
-                    ? `It’s sure this is ${a(word)}. Add as little ink as you can until it says something else. The orange parts are what it relies on.`
-                    : 'A small neural network is watching. Draw until it gets it.'}
-            </p>
-          </header>
+        <header className="w-head">
+          <span className="w-round">
+            Drawing {round + 1} of {ROUNDS}
+          </span>
+          <h1>{won ? 'Fooled it' : step === 'fool' ? 'Now fool it' : word ? `Draw ${a(word)}` : 'Draw something'}</h1>
+          <p aria-live="polite">
+            {state === 'broken'
+              ? 'The network didn’t load. Refresh the page to try again.'
+              : won
+                ? `You still see ${a(won.word)}. It sees ${a(won.became)}. That took ${pct(won.extra)} extra ink.`
+                : step === 'fool'
+                  ? `It’s sure this is ${a(word)}. Add as little ink as you can until it says something else. The orange parts are what it relies on.`
+                  : 'A small neural network guesses as you draw. Keep going until it gets it.'}
+          </p>
+        </header>
+
+        <div className="w-board">
           <div className="w-sheet">
             <canvas ref={sheet} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} aria-label={`Drawing sheet. ${word ? `Draw ${a(word)}` : ''}`} />
           </div>
           <div className="w-tools">
             {won ? (
-              <button type="button" className="p-btn" autoFocus onClick={next}>
+              <button type="button" className="w-btn w-go" autoFocus onClick={next}>
                 {round + 1 >= ROUNDS ? 'See how you did' : 'Next drawing'}
               </button>
             ) : (
               <>
-                <button type="button" className="p-btn p-line" disabled={!some || (step === 'fool' && !extra)} onClick={undo}>
+                <button type="button" className="w-btn" disabled={!some || (step === 'fool' && !extra)} onClick={undo}>
                   Undo
                 </button>
-                <button type="button" className="p-btn p-line" disabled={!some || (step === 'fool' && !extra)} onClick={clear}>
+                <button type="button" className="w-btn" disabled={!some || (step === 'fool' && !extra)} onClick={clear}>
                   {step === 'fool' ? 'Remove my changes' : 'Clear'}
                 </button>
-                <button type="button" className="p-btn p-line" onClick={next}>
+                <button type="button" className="w-btn" onClick={next}>
                   Skip
                 </button>
               </>
             )}
-            <span>
-              {round + 1} of {ROUNDS}
-              {step === 'fool' && extra > 0 && `, ${pct(extra)} extra ink`}
-            </span>
+            {step === 'fool' && extra > 0 && <span>{pct(extra)} extra ink</span>}
           </div>
         </div>
 
         <aside className="w-right" aria-label="What the network sees">
-          <h2>{state === 'loading' ? 'Waking up' : top ? (top.p > 0.45 ? `It sees ${a(top.name)}` : 'It isn’t sure') : 'Its eyes are open'}</h2>
+          <h2>{state === 'loading' ? 'Loading the network' : top ? (top.p > 0.45 ? `It sees ${a(top.name)}` : 'Not sure yet') : 'Waiting for your first line'}</h2>
           <ol>
             {Array.from({ length: 5 }, (_, i) => guess[i]).map((g, i) => (
               <li key={i} data-want={g?.name === word || undefined}>
-                <span>{g ? g.name : ' '}</span>
-                <i style={{ transform: `scaleX(${g ? Math.max(0.005, g.p) : 0})` }} />
+                <span>{g ? g.name : ''}</span>
                 <b>{g ? (g.p < 0.01 ? '<1%' : pct(g.p)) : ''}</b>
+                <i style={{ transform: `scaleX(${g ? Math.max(0.005, g.p) : 0})` }} />
               </li>
             ))}
           </ol>
           <div className="w-eyes">
             <figure>
               <canvas ref={eye} width={SIDE} height={SIDE} />
-              <figcaption>All it gets: 28 by 28 pixels</figcaption>
+              <figcaption>Its input, 28 × 28 pixels</figcaption>
             </figure>
             <figure>
               <canvas ref={parts} width={SIDE * 4 + 3} height={SIDE * 4 + 3} />
-              <figcaption>First layer: 16 ways of looking at it</figcaption>
+              <figcaption>First layer, 16 filters</figcaption>
             </figure>
           </div>
           <p>
