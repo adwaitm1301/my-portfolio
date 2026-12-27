@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { path, place, slab } from '../shared/models'
-import { frame, open, room, type Site } from './dress'
+import { frame, open, type Site } from './dress'
 import type { Raised } from './land'
 import { PIC } from './sheet'
 
@@ -15,6 +15,7 @@ export function hotel(s: Site, roof: Raised) {
   const mid = (t.wall[1][i] - t.wall[0][i]) / 2
   const out = (t.wall[1][i] + t.wall[0][i]) / 2 + 15.5
   const H = 28.8
+  s.under.push([i - 9, i + 5])
   for (const [c, a] of [[mid - out, -6], [mid + out, 6]]) {
     const skin = new THREE.CylinderGeometry(1, 1, H, 44, 1, true)
     const uv = skin.getAttribute('uv')
@@ -213,6 +214,7 @@ export function sights(s: Site, roof: Raised) {
     }
     // the tunnel along the water: open to the sea on one side, lamps all the way
     const [i0, i1] = [Math.round(t.n * 0.485), Math.round(t.n * 0.572)]
+    s.under.push([i0, i1])
     for (let i = i0; i < i1; i++) {
       const g = frame(s, i + 0.5)
       const [l, w] = [t.wall[0][i] + 0.9, t.wall[1][i] + 0.7]
@@ -278,27 +280,6 @@ export function sights(s: Site, roof: Raised) {
         b.box(m[0], m[1], m[2], 0.2, 0.7, 3.5, '#b4b7bd', -0.48 + ((k + 0.5) / parts) * 0.96)
         if (k % 2) b.on('plaster').box(p[0], -3, p[2], 0.9, 11, 0.9, '#9b978d')
       }
-    }
-  }
-
-  if (s.where === 'interlagos') {
-    const homes = ['#e2a06a', '#d9c7a3', '#c96f4a', '#e8d9bd', '#7fa3a0', '#b9543f', '#e0b45c']
-    // houses climb the hill behind the walls, one on top of the other
-    for (let k = 0; k < 900; k++) {
-      const a = r() * Math.PI * 2
-      const d = t.size * (0.72 + r() * 0.62)
-      const [x, z] = [Math.cos(a) * d, Math.sin(a) * d]
-      if (Math.sin(a * 2 + 0.6) < 0.05 || !room(s, x, z, 7)) continue
-      const y = land.at(x, z)
-      const [w, q, h] = [6 + r() * 5, 6 + r() * 5, 3 + Math.floor(r() * 3) * 2.8]
-      const yaw = Math.round(r() * 6) * 0.26
-      b.lift = y
-      b.on('plaster').box(x, -5, z, w, h + 5, q, homes[k % 7], yaw)
-      b.box(x, h, z, w + 0.4, 0.3, q + 0.4, k % 3 ? '#a8573a' : '#9b958c', yaw)
-      b.on('paint').finish(0.2, 0.2)
-      for (const e of [-1, 1]) b.box(x + Math.cos(yaw) * e * w * 0.22 - Math.sin(yaw) * (q / 2 + 0.02), 1.2, z + Math.sin(yaw) * e * w * 0.22 + Math.cos(yaw) * (q / 2 + 0.02), 1.2, 1.2, 0.08, '#22303a', yaw)
-      if (k % 2) b.finish(0.5).add(new THREE.CylinderGeometry(0.8, 0.8, 1.2, 10), '#2f6f9e', place(x + 1.4, h + 0.9, z + 1))
-      s.taken.push([x, z, 4])
     }
   }
 

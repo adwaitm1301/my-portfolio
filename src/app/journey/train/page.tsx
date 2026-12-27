@@ -1,11 +1,11 @@
 import type { Metadata } from 'next'
-import TrainGame from '@/components/games/train/TrainGame'
+import RaceGame from '@/components/games/race/RaceGame'
 
 export const metadata: Metadata = {
-  title: 'Train it, then race it',
-  description: 'Watch 40 tiny neural networks learn to drive Monaco, Singapore, Spa and other Grand Prix circuits from nothing, then race the best one.',
+  title: 'Grand Prix',
+  description: 'Race seven neural network drivers on Monaco, Singapore, Spa and other Grand Prix circuits.',
 }
 
-export default function TrainPage() {
-  return <TrainGame />
+export default function RacePage() {
+  return <RaceGame />
 }

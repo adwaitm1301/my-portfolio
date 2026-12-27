@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { Blocks } from '../shared/kit'
 import { spot, type Heaven, type Look, type Surface } from '../shared/look'
-import { palmShape, path, personShape, place, slab } from '../shared/models'
+import { palmShape, personShape, place } from '../shared/models'
 import { clamp, rng } from '../shared/rand'
 import type { Place } from './circuits'
 import { airship, balloon, banks, camper, campTent, farms, feather, marquee, painted, parkedCar, weekend } from './country'
@@ -13,11 +13,12 @@ import { cut, ease, noise, Raised, skins, Terrain, type Band } from './land'
 import type { Line } from './line'
 import type { Setting } from './places'
 import { crowdLook, PIC } from './sheet'
+import type { Shelf } from './shelf'
 import { hotel, sights } from './sights'
-import { block, city, kerbside } from './town'
-import { water } from './water'
+import { barrio, block, city, kerbside } from './town'
+import { mirror, water, yacht } from './water'
 import { HALF, KERB, SIDES, STEP, type Track } from './track'
-import { copse, farPalm, fir, hedge, needles, tree } from './woods'
+import { copse, farPalm, fir, foliage, hedge, leaves, needles, tree } from './woods'
 
 /** Lies flat, so it throws no shadow and is drawn after everything that stands on it. */
 const FLAT = new Set<Surface>(['asphalt', 'grass', 'paving', 'sand'])
@@ -31,6 +32,47 @@ const size = new THREE.Vector3()
 const tint = new THREE.Color()
 const UP = new THREE.Vector3(0, 1, 0)
 
+/** Tells whether a spot is inside an outline. The edges are sorted into strips, so each spot is held against a few of them only. */
+function inside(line: number[][]) {
+  const wide = 16
+  const strips = new Map<number, [number[], number[]][]>()
+  line.forEach((q, i) => {
+    const w = line[(i || line.length) - 1]
+    for (let k = Math.floor(Math.min(q[1], w[1]) / wide); k <= Math.floor(Math.max(q[1], w[1]) / wide); k++) {
+      if (!strips.has(k)) strips.set(k, [])
+      strips.get(k)!.push([q, w])
+    }
+  })
+  return (x: number, z: number) => {
+    let is = false
+    const near = strips.get(Math.floor(z / wide))
+    if (near) for (const [q, w] of near) if (q[1] > z !== w[1] > z && x < ((w[0] - q[0]) * (z - q[1])) / (w[1] - q[1]) + q[0]) is = !is
+    return is
+  }
+}
+
+/** Light that runs along the wires of a net, or sits in its knots. */
+const net = (clock: { value: number }, points: boolean) => ({
+  uniforms: { clock },
+  transparent: true,
+  depthWrite: false,
+  vertexShader: `uniform float clock; varying vec3 c; varying float far;
+    void main(){
+      vec4 p = modelViewMatrix * vec4(position, 1.);
+      far = -p.z;
+      float w = position.x * .011 + position.z * .017 + position.y * .034 - clock * .11;
+      c = mix(vec3(.1,.34,1.), mix(vec3(.66,.12,1.), vec3(.04,.8,.86), .5 + .5 * sin(w * 2.3 + 1.7)), .5 + .5 * sin(w * 6.283));
+      gl_Position = projectionMatrix * p;
+      ${points ? 'gl_PointSize = clamp(560. / far, 2.2, 13.);' : ''}
+    }`,
+  fragmentShader: `varying vec3 c; varying float far;
+    void main(){
+      ${points ? 'float a = smoothstep(1., .35, length(gl_PointCoord - .5) * 2.); vec3 q = mix(c * 1.25, vec3(1.), a * a * .6);' : 'float a = .72 - smoothstep(200., 900., far) * .4; vec3 q = c * 1.15;'}
+      gl_FragColor = vec4(q, a);
+      #include <colorspace_fragment>
+    }`,
+})
+
 interface Plant {
   x: number
   y: number
@@ -41,7 +83,7 @@ interface Plant {
   tone?: string
 }
 
-/** One circuit and the country around it. Built once, then only drawn. */
+/** One circuit and the country around it. Built once with `raise`, then only drawn. */
 export class World {
   readonly group = new THREE.Group()
   readonly land: Terrain
@@ -49,83 +91,110 @@ export class World {
   /** What comes off when you look from above, such as the roof of a tunnel. */
   private roof = new THREE.Group()
   private fans: THREE.Mesh[] = []
-  private crowd = crowdLook()
+  private crowd: ReturnType<typeof crowdLook>
   private water: THREE.ShaderMaterial | null = null
-  private own: (THREE.Material | THREE.Texture)[] = []
-  private bulbs: THREE.InstancedMesh
+  private bulbs!: THREE.InstancedMesh
   private panels: THREE.InstancedMesh | null = null
   private copter = new THREE.Group()
-  private rotor: THREE.Object3D
-  private paper: CanvasRenderingContext2D
-  private film: THREE.CanvasTexture
+  private rotor!: THREE.Object3D
+  private film!: { mat: THREE.Material; map: THREE.CanvasTexture; paper: CanvasRenderingContext2D }
   /** Materials this circuit uses in place of the usual ones. */
   private skin: Partial<Record<Surface, THREE.Material>> = {}
   private country: THREE.Material | null = null
+  /** How leaves look from the sun, for their shadows. */
+  private shade: THREE.Material
   /** Everything that moves by the clock alone: water, traffic, crowds, lights. */
   private clocks: { value: number }[] = []
   private air = new THREE.Group()
   private ship: THREE.Object3D | null = null
   /** The blaze round the sun. */
   private blaze: THREE.Sprite | null = null
+  /** The edge of the sea. The first `quay` points of it run along the harbour wall. */
+  private coast: number[][] = []
+  private quay = 0
 
-  constructor(private look: Look, private heaven: Heaven, readonly t: Track, readonly line: Line, readonly set: Setting, readonly where: Place | 'made', wings: [number, number][], private font: string, flood: Flood) {
-    const { n } = t
-    const coast: number[][] = []
+  constructor(private look: Look, private shelf: Shelf, flood: Flood, private heaven: Heaven, readonly t: Track, readonly line: Line, readonly set: Setting, readonly where: Place | 'made', private font: string) {
+    const { coast } = this
     const shore = t.land.sea
-    let quay = 0
     if (shore) {
       const o = QUAY * (t.land.quay ?? -1)
-      for (let i = Math.round(shore[0] * n); i <= shore[1] * n; i++) coast.push([t.xs[i] - t.dz[i] * o, t.zs[i] + t.dx[i] * o])
-      quay = coast.length
+      for (let i = Math.round(shore[0] * t.n); i <= shore[1] * t.n; i++) coast.push([t.xs[i] - t.dz[i] * o, t.zs[i] + t.dx[i] * o])
+      this.quay = coast.length
       const out = (q: number[]) => [q[0] + 2600, q[1] + 780]
-      coast.push(...(t.land.bay ?? [out(coast[quay - 1]), out(coast[0])]))
+      coast.push(...(t.land.bay ?? [out(coast[this.quay - 1]), out(coast[0])]))
     }
-    const wet = (x: number, z: number) => {
-      let is = false
-      for (let i = 0, j = coast.length - 1; i < coast.length; j = i++) {
-        const [q, w] = [coast[i], coast[j]]
-        if (q[1] > z !== w[1] > z && x < ((w[0] - q[0]) * (z - q[1])) / (w[1] - q[1]) + q[0]) is = !is
-      }
-      return is
+    this.land = new Terrain(t, set.hills, inside(coast), set.bank, set.barrio?.bowl, set.pond)
+    this.site = { t, land: this.land, line, b: new Raised(), fans: new Raised('boards'), r: rng(t.seed * 7 + 9), set, where, taken: [], parked: [], people: [], panels: [], screens: [], lamps: [], neon: [], parks: [], beacons: [], under: [] }
+
+    this.crowd = shelf.take('crowd', (own) => {
+      const c = crowdLook()
+      own(c.mat.map!)
+      own(c.mat)
+      return c
+    })
+    const map = shelf.take('foliage', (own) => own(foliage()))
+    const green = shelf.take(set.flood ? 'leaves by night' : 'leaves', (own) => {
+      const l = leaves(map)
+      if (set.flood) flood.add(l.m)
+      own(l.m)
+      own(l.shade)
+      return l
+    })
+    this.skin.leaf = green.m
+    this.shade = green.shade
+    this.clocks.push(this.crowd.clock, green.clock)
+    const { city: town, fields: farms } = set
+    if (town) {
+      const { m, clock } = shelf.take(`streets ${JSON.stringify(town.paving)}`, (own) => {
+        const s = streets(look, town.paving)
+        flood.add(s.m)
+        own(s.m)
+        return s
+      })
+      this.clocks.push(clock)
+      this.skin.sand = m
     }
-    this.land = new Terrain(t, set.hills, wet, set.bank)
-    const r = rng(t.seed * 7 + 9)
-    const s: Site = (this.site = { t, land: this.land, line, b: new Raised(), fans: new Raised('boards'), r, set, where, taken: [], parked: [], people: [], panels: [], screens: [], lamps: [], neon: [], parks: [], beacons: [] })
+    if (farms) this.country = shelf.take(`fields ${JSON.stringify(farms)}`, (own) => own(fields(look, farms)))
+  }
+
+  /** Put everything on the land, a piece at a time, so the page can breathe in between. Yields how much stands, from 0 to 1. */
+  *raise(wings: [number, number][]): Generator<number, void> {
+    const { site: s, set, t, where } = this
     const roof = new Raised()
     if (where === 'abudhabi') hotel(s, roof)
     dress(s)
+    yield 0.2
     sights(s, roof)
     const turns = corners(t)
     painted(s, turns)
     if (set.bank) banks(s, turns)
-    this.clocks.push(this.crowd.clock)
-    if (set.city) {
-      const { m, clock } = streets(look, set.city.paving)
-      flood.add(m)
-      this.own.push(m)
-      this.clocks.push(clock)
-      this.skin.sand = m
-    }
-    if (set.fields) this.own.push((this.country = fields(look, set.fields)))
+    yield 0.28
     this.ground()
+    yield 0.48
     this.rubber()
     this.wings(wings)
-    if (shore) this.harbour(coast, quay)
+    if (t.land.sea) this.harbour()
+    if (set.pond) this.lake()
+    yield 0.56
     if (set.town) this.town()
+    if (set.barrio) barrio(s)
     if (set.city) city(s, set.city)
+    yield 0.72
     if (set.lamps) this.masts()
     if (set.fair) this.fair()
+    yield 0.78
     this.plants()
-
+    yield 0.84
     this.hang(s.b, this.group)
     this.hang(roof, this.roof)
+    yield 0.94
     s.fans.each((_, g) => {
       for (const part of cut(g)) this.fans.push(this.put(part, this.crowd.mat, false))
     })
     this.people()
     this.bulbs = this.lights()
     this.panels = this.posts()
-    ;[this.paper, this.film] = this.screens()
+    this.screens()
     this.show('ADWAIT.SITE', [])
     if (!set.hour.night) this.blaze = this.sunlight()
     this.rotor = this.fly()
@@ -166,7 +235,13 @@ export class World {
       c.multiplyScalar(f)
     }
     const open: Surface = set.ground === 'paving' ? 'grass' : set.ground
-    const out = this.put(land.mesh(wash(wild, open === 'grass')), this.country ?? this.skin[open] ?? this.look.m[open], false)
+    const grown = wash(wild, open === 'grass')
+    const soil = new THREE.Color(set.barrio?.soil)
+    const town = (x: number, z: number, c: THREE.Color) => {
+      grown(x, z, c)
+      if (!land.within(x, z)) c.lerp(soil, 0.9 * ease(30, 52, land.past(x, z)))
+    }
+    const out = this.put(land.mesh(set.barrio ? town : grown), this.country ?? this.skin[open] ?? this.look.m[open], false)
     out.renderOrder = 2
     const far = this.put(land.horizon(set.far ?? (set.hour.day ? '#a9bd8a' : set.wild ?? set.land), set.hills * 0.7 + 0.35), this.country ?? this.look.m[open], false)
     far.renderOrder = 2
@@ -260,8 +335,7 @@ export class World {
     g.setAttribute('position', new THREE.Float32BufferAttribute(ink, 3))
     g.setAttribute('color', new THREE.Float32BufferAttribute(shade, 4))
     g.setIndex(index)
-    const m = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
-    this.own.push(m)
+    const m = this.shelf.take('rubber', (own) => own(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })))
     for (const part of cut(g)) {
       const mesh = this.put(part, m, false)
       mesh.receiveShadow = false
@@ -285,19 +359,14 @@ export class World {
   }
 
   /** The sea, the harbour wall, and yachts tied up along it. */
-  private harbour(coast: number[][], n: number) {
-    const { site: s, land, set, t } = this
+  private harbour() {
+    const { site: s, land, t, coast, quay: n } = this
     const { b, r } = s
     const side = t.land.quay ?? -1
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.Float32BufferAttribute(coast.flatMap(([x, z]) => [x, 0, z]), 3))
     g.setIndex(THREE.ShapeUtils.triangulateShape(coast.map(([x, z]) => new THREE.Vector2(x, z)), []).flat())
-    const { mat, city } = water(this.look.tex('water_n'), this.heaven.view, 0.0005, set.hour)
-    this.water = mat
-    this.own.push(mat, city)
-    const m = this.put(g, this.water, false)
-    m.position.y = land.sea
-    m.renderOrder = 3
+    this.flat(g, 0, land.sea, 0)
 
     const first = Math.round(t.land.sea![0] * t.n)
     b.lift = 0
@@ -308,16 +377,8 @@ export class World {
       b.box((q[0] + w[0]) / 2, (y + v) / 2, (q[1] + w[1]) / 2, STEP + 0.4, 0.28, 0.5, '#e6dccb', Math.atan2(w[1] - q[1], w[0] - q[0]))
       if (i % 5 === 0) b.on('paint').finish(0.4, 0.6).add(new THREE.CylinderGeometry(0.16, 0.2, 0.6, 8), '#24262c', place(q[0], y + 0.5, q[1]))
     }
-    const hull = path([[-6, 1.7], [-5.8, 0], [4, 0], [7.2, 1.9], [4, 1.8]])
-    const decks = [path([[-4.6, 1.7], [2.4, 1.7], [0.9, 2.9], [-4.4, 2.9]]), path([[-3.6, 2.9], [0.2, 2.9], [-0.8, 3.8], [-3.5, 3.8]]), path([[-3, 3.8], [-1.2, 3.8], [-1.9, 4.5], [-2.9, 4.5]])]
-    const yacht = (x: number, z: number, yaw: number, k: number, tone: string) => {
-      b.lift = land.sea
-      const m = place(x, -0.35 * k, z, 0, yaw, 0, k, k, k)
-      b.on('paint').finish(0.2).add(slab(hull, 3.4, 0.3, (v) => void (v.z *= 1 - Math.max(0, v.x) * 0.12)), tone, m)
-      decks.forEach((d, q) => b.add(slab(d, 2.7 - q * 0.6, 0.12), '#f4f2ec', m))
-      b.finish(0.08).add(new THREE.BoxGeometry(5.2, 0.5, 2.78).translate(-1.6, 2.35, 0), '#10151d', m).add(new THREE.BoxGeometry(3.1, 0.4, 2.2).translate(-1.7, 3.4, 0), '#10151d', m)
-      b.finish(0.4, 0.4).add(new THREE.CylinderGeometry(0.04, 0.05, 1.8, 5).translate(-2.4, 5.3, 0), '#d5d7db', m)
-    }
+    const fleet: Plant[] = []
+    const moor = (x: number, z: number, yaw: number, k: number, tone: string) => void fleet.push({ x, y: land.sea - 0.35 * k, z, yaw, s: k, tone })
     // two rows moored with their sterns to the quay, then a few out at anchor
     for (let i = 3; i < n - 3; i += 2) {
       const [a, c] = [coast[i - 1], coast[i + 1]]
@@ -328,15 +389,38 @@ export class World {
         const [x, z] = [coast[i][0] + ox * d, coast[i][1] + oz * d]
         if (r() < 0.24 || [[-8, 0], [8, 0], [0, 8], [0, -8]].some(([u, v]) => !land.wet(x + u, z + v)) || s.taken.some((q) => (q[0] - x) ** 2 + (q[1] - z) ** 2 < 64)) continue
         s.taken.push([x, z, 0])
-        yacht(x, z, -Math.atan2(oz, ox), k, ['#f4f2ec', '#f4f2ec', '#1d2f4a', '#f4f2ec', '#26282e'][i % 5])
+        moor(x, z, -Math.atan2(oz, ox), k, ['#f4f2ec', '#f4f2ec', '#1d2f4a', '#f4f2ec', '#26282e'][i % 5])
       }
     }
     for (let k = 0; k < 9; k++) {
       const q = coast[Math.floor(r() * n)]
       const [x, z] = t.land.bay ? [q[0] + (r() - 0.5) * 300, q[1] + 60 + r() * 160] : [q[0] + 110 + r() * 260, q[1] + 30 + r() * 120]
-      if (land.wet(x - 20, z) && land.wet(x + 20, z) && land.wet(x, z - 20) && land.wet(x, z + 20)) yacht(x, z, r() * 6, 2.4 + r() * 1.6, k % 3 ? '#f4f2ec' : '#1d2f4a')
+      if (!land.wet(x - 20, z) || !land.wet(x + 20, z) || !land.wet(x, z - 20) || !land.wet(x, z + 20)) continue
+      const [yaw, big] = [r() * 6, 2.4 + r() * 1.6]
+      // room to swing round the anchor without touching the next one
+      if (fleet.every((f) => Math.hypot(f.x - x, f.z - z) > 8 * (f.s + big))) moor(x, z, yaw, big, k % 3 ? '#f4f2ec' : '#1d2f4a')
     }
-    b.lift = 0
+    this.plant(yacht(), fleet, 'paint')
+  }
+
+  /** Still water inside the lap. The ground rises out of it on every side. */
+  private lake() {
+    const { x, z, r, y } = this.land.pond!
+    this.flat(new THREE.CircleGeometry(r * 1.5, 40).rotateX(-Math.PI / 2), x, y, z)
+  }
+
+  /** A sheet of water, with this circuit's sky in it. */
+  private flat(g: THREE.BufferGeometry, x: number, y: number, z: number) {
+    const mat = this.shelf.take('water', (own) => {
+      const w = water(this.look.tex('water_n'), 0.0005)
+      own(w.city)
+      return own(w.mat)
+    })
+    mirror(mat, this.heaven.view, this.set.hour)
+    this.water = mat
+    const m = this.put(g, mat, false)
+    m.position.set(x, y, z)
+    m.renderOrder = 3
   }
 
   /** Flats and houses wherever they fit, lower beside the road. */
@@ -502,8 +586,11 @@ export class World {
     palms.forEach((p, i) => this.plant(palmShape(i + 1), p))
     this.plant(farPalm(3), fronds[0])
     if (!set.firs) return
-    const { m, map } = needles()
-    this.own.push(m, map)
+    const m = this.shelf.take('needles', (own) => {
+      const n = needles()
+      own(n.map)
+      return own(n.m)
+    })
     firs.forEach((p, i) => this.plant(fir(i + 1, 2), p, 'leaf', m))
     this.plant(fir(4, 1), spruce[0], 'leaf', m)
     this.plant(fir(5, 0), woods[0], 'leaf', m)
@@ -527,7 +614,8 @@ export class World {
     }
     for (const [s, g] of parts)
       for (const area of areas.values()) {
-        const m = new THREE.InstancedMesh(g, skin ?? this.look.m[s], area.length)
+        const m = new THREE.InstancedMesh(g, skin ?? this.skin[s] ?? this.look.m[s], area.length)
+        if (s === 'leaf' && !skin) m.customDepthMaterial = this.shade
         area.forEach((p, i) => {
           m.setMatrixAt(i, m4.compose(at.set(p.x, p.y, p.z), q4.setFromAxisAngle(UP, p.yaw), size.set(p.s, p.s * (p.tall ?? 1), p.s)))
           if (p.tone && s === dye) m.setColorAt(i, tint.set(p.tone))
@@ -547,38 +635,20 @@ export class World {
     // light that runs through the net, one colour into the next
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.Float32BufferAttribute(neon, 3))
-    const clock = { value: 0 }
-    this.clocks.push(clock)
-    const shader = (points: boolean) => ({
-      uniforms: { clock },
-      transparent: true,
-      depthWrite: false,
-      vertexShader: `uniform float clock; varying vec3 c; varying float far;
-        void main(){
-          vec4 p = modelViewMatrix * vec4(position, 1.);
-          far = -p.z;
-          float w = position.x * .011 + position.z * .017 + position.y * .034 - clock * .11;
-          c = mix(vec3(.1,.34,1.), mix(vec3(.66,.12,1.), vec3(.04,.8,.86), .5 + .5 * sin(w * 2.3 + 1.7)), .5 + .5 * sin(w * 6.283));
-          gl_Position = projectionMatrix * p;
-          ${points ? 'gl_PointSize = clamp(560. / far, 2.2, 13.);' : ''}
-        }`,
-      fragmentShader: `varying vec3 c; varying float far;
-        void main(){
-          ${points ? 'float a = smoothstep(1., .35, length(gl_PointCoord - .5) * 2.); vec3 q = mix(c * 1.25, vec3(1.), a * a * .6);' : 'float a = .72 - smoothstep(200., 900., far) * .4; vec3 q = c * 1.15;'}
-          gl_FragColor = vec4(q, a);
-          #include <colorspace_fragment>
-        }`,
+    const { wire, dots, clock } = this.shelf.take('net', (own) => {
+      const clock = { value: 0 }
+      return { wire: own(new THREE.ShaderMaterial(net(clock, false))), dots: own(new THREE.ShaderMaterial(net(clock, true))), clock }
     })
-    const [wire, dots] = [new THREE.ShaderMaterial(shader(false)), new THREE.ShaderMaterial(shader(true))]
-    this.own.push(wire, dots)
+    this.clocks.push(clock)
     this.group.add(new THREE.LineSegments(g, wire), new THREE.Points(g, dots))
   }
 
   private sunlight() {
     const { day, sun } = this.set.hour
-    const map = spot(day ? 'rgba(255,250,236,0.55)' : 'rgba(255,214,150,0.8)', day ? 'rgba(255,240,205,0.12)' : 'rgba(255,150,80,0.26)')
-    const m = new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })
-    this.own.push(m, map)
+    const m = this.shelf.take(day ? 'high sun' : 'low sun', (own) => {
+      const map = own(spot(day ? 'rgba(255,250,236,0.55)' : 'rgba(255,214,150,0.8)', day ? 'rgba(255,240,205,0.12)' : 'rgba(255,150,80,0.26)'))
+      return own(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }))
+    })
     const s = new THREE.Sprite(m)
     s.scale.setScalar(day ? 700 : 900)
     s.userData.way = sun.clone().multiplyScalar(1900)
@@ -589,10 +659,16 @@ export class World {
   private glow(at: number[], tone: string, size: number, strength: number) {
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3))
-    const map = spot(`rgba(255,255,255,${strength})`, `rgba(255,255,255,${strength * 0.24})`)
-    const m = new THREE.PointsMaterial({ size, map, color: tone, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })
-    this.own.push(m, map)
+    const m = this.shelf.take(`glow ${tone} ${size} ${strength}`, (own) => {
+      const map = own(spot(`rgba(255,255,255,${strength})`, `rgba(255,255,255,${strength * 0.24})`))
+      return own(new THREE.PointsMaterial({ size, map, color: tone, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }))
+    })
     this.group.add(new THREE.Points(g, m))
+  }
+
+  /** A lamp that is as bright as its colour says, whatever the light. */
+  private get bulb() {
+    return this.shelf.take('bulb', (own) => own(new THREE.MeshBasicMaterial({ toneMapped: false })))
   }
 
   /** Five pairs of red lamps over the grid. */
@@ -600,9 +676,7 @@ export class World {
     const { t } = this
     const g = frame(this.site, 0.6)
     const mid = (t.wall[1][0] - t.wall[0][0]) / 2
-    const mat = new THREE.MeshBasicMaterial({ toneMapped: false })
-    this.own.push(mat)
-    const m = new THREE.InstancedMesh(new THREE.CircleGeometry(0.2, 18), mat, 10)
+    const m = new THREE.InstancedMesh(new THREE.CircleGeometry(0.2, 18), this.bulb, 10)
     // facing the cars that wait under them
     q4.setFromAxisAngle(UP, Math.atan2(-Math.cos(g.yaw), -Math.sin(g.yaw)))
     for (let k = 0; k < 10; k++) {
@@ -624,9 +698,7 @@ export class World {
   private posts() {
     const { panels } = this.site
     if (!panels.length) return null
-    const mat = new THREE.MeshBasicMaterial({ toneMapped: false })
-    this.own.push(mat)
-    const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.3, 0.96), mat, panels.length)
+    const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.3, 0.96), this.bulb, panels.length)
     panels.forEach((p, i) => {
       q4.setFromAxisAngle(UP, Math.atan2(-Math.cos(p.yaw), -Math.sin(p.yaw)))
       m.setMatrixAt(i, m4.compose(at.set(p.x, p.y + 0.47, p.z), q4, size.set(1, 1, 1)))
@@ -647,28 +719,27 @@ export class World {
 
   /** Big screens by the grandstands, all showing the same picture. */
   private screens() {
-    const cv = document.createElement('canvas')
-    cv.width = 512
-    cv.height = 288
-    const g = cv.getContext('2d')!
-    const map = new THREE.CanvasTexture(cv)
-    map.colorSpace = THREE.SRGBColorSpace
-    map.generateMipmaps = false
-    map.minFilter = THREE.LinearFilter
-    const mat = new THREE.MeshBasicMaterial({ map, toneMapped: false })
-    this.own.push(map, mat)
+    this.film = this.shelf.take('film', (own) => {
+      const cv = document.createElement('canvas')
+      cv.width = 512
+      cv.height = 288
+      const map = own(new THREE.CanvasTexture(cv))
+      map.colorSpace = THREE.SRGBColorSpace
+      map.generateMipmaps = false
+      map.minFilter = THREE.LinearFilter
+      return { mat: own(new THREE.MeshBasicMaterial({ map, toneMapped: false })), map, paper: cv.getContext('2d')! }
+    })
     for (const p of this.site.screens as Spot[]) {
-      const m = this.put(new THREE.PlaneGeometry(9, 5.06), mat, false)
+      const m = this.put(new THREE.PlaneGeometry(9, 5.06), this.film.mat, false)
       m.position.set(p.x, p.y, p.z)
       m.rotation.y = p.yaw
     }
-    return [g, map] as const
   }
 
   /** Print the running order on the big screens. */
   show(title: string, rows: { name: string; note: string; tone: string }[]) {
     if (!this.site.screens.length) return
-    const g = this.paper
+    const g = this.film.paper
     g.fillStyle = '#15131b'
     g.fillRect(0, 0, 512, 288)
     g.fillStyle = '#ff6f4a'
@@ -690,7 +761,7 @@ export class World {
       g.textAlign = 'right'
       g.fillText(q.note, 496, y + 1)
     })
-    this.film.needsUpdate = true
+    this.film.map.needsUpdate = true
   }
 
   /** The TV helicopter. */
@@ -747,8 +818,5 @@ export class World {
       ;(o as THREE.Mesh).geometry?.dispose()
       if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose()
     })
-    for (const m of this.own) m.dispose()
-    this.crowd.mat.map?.dispose()
-    this.crowd.mat.dispose()
   }
 }

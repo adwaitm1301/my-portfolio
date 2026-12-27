@@ -6,6 +6,9 @@ import { HALF, STEP, type Track } from './track'
 
 export const VIEWS = ['Behind the car', 'Further back', 'Onboard'] as const
 
+/** Where a trackside camera has to see the car: from where it is now (counted twice, as that is the first picture) to a little past the post. */
+const PATH = [0, 0.03, 0.2, 0.4, 0.6, 0.8, 1, 1.25]
+
 const v = new THREE.Vector3()
 const w = new THREE.Vector3()
 const turn = new THREE.Euler()
@@ -31,7 +34,8 @@ export class Eye {
   private post = new THREE.Vector3()
   private postAt = 0
 
-  constructor(private t: Track, private land: Terrain, private r: Rand, private calm: boolean) {}
+  /** `under` lists the stretches of road with something over them, where a helicopter sees no cars. */
+  constructor(private t: Track, private land: Terrain, private under: [number, number][], private r: Rand, private calm: boolean) {}
 
   /** Forget where it was: the next frame jumps straight to its place. */
   cut() {
@@ -106,18 +110,13 @@ export class Eye {
   /** What you would see on television: posts beside the track, the helicopter, a camera on the nose. Cuts on its own. */
   tv(p: Pose, speed: number, i: number, dt: number, now: number, tall: boolean) {
     const { t } = this
-    const gone = this.shot >= 0 && this.kind === 'post' && ((i - this.postAt + t.n * 1.5) % t.n) - t.n / 2 > 16
+    const covered = this.under.some(([a, b]) => i > a - 3 && i < b)
+    const gone = this.shot >= 0 && (this.kind === 'post' ? ((i - this.postAt + t.n * 1.5) % t.n) - t.n / 2 > 16 : this.kind === 'air' && covered)
     if (this.shot < 0 || now > this.until || gone) {
       this.shot++
+      if (this.kind === 'air' && covered) this.shot++
       this.until = now + (this.kind === 'post' ? 9 : 6.5)
-      if (this.kind === 'post') {
-        // a little way ahead, on the outside of the road if it bends
-        const at = (this.postAt = t.wrap(i + 12 + Math.round((speed * 1.7) / STEP)))
-        const c = Math.abs(t.bend[at]) > 0.08 ? -Math.sign(t.bend[at]) : this.r() < 0.5 ? -1 : 1
-        const o = c * (t.wall[c < 0 ? 0 : 1][at] - 0.9)
-        const s = t.spot(at, o)
-        this.post.set(s.x, s.y + 1.5 + this.r() * 2.6, s.z)
-      }
+      if (this.kind === 'post') this.stand(i, 12 + Math.round((speed * 1.7) / STEP))
       this.fresh = true
     }
     const [c, s] = [Math.cos(p.yaw), Math.sin(p.yaw)]
@@ -134,7 +133,8 @@ export class Eye {
       const fov = clamp((Math.atan((tall ? 9 : 5.4) / far) * 360) / Math.PI, 7, 56)
       this.fov = this.fresh ? fov : this.fov + (fov - this.fov) * (1 - Math.exp(-dt * 5))
     } else if (this.kind === 'air') {
-      const a = this.yaw + 2.5 + Math.sin(now * 0.2) * 0.4
+      // over the road behind the car, where no roof or tree gets in the way
+      const a = this.yaw + Math.PI + Math.sin(now * 0.2) * 0.42
       this.at.set(p.x + Math.cos(a) * 34, p.y + 23, p.z + Math.sin(a) * 34)
       this.aim.lerp(v, see)
       this.fov = tall ? 48 : 34
@@ -151,6 +151,35 @@ export class Eye {
     this.fresh = false
   }
 
+  /** Put the next trackside camera about `gap` points past `i`, outside the bend, where nothing blocks the car on its way there. */
+  private stand(i: number, gap: number) {
+    const { t } = this
+    let most = -1
+    for (let k = 0; k < 14 && most < PATH.length; k++) {
+      const on = Math.max(8, gap + [0, 5, -6, 10, -12, 16, -18][k >> 1])
+      const at = t.wrap(i + on)
+      const c = (Math.abs(t.bend[at]) > 0.08 ? -Math.sign(t.bend[at]) : this.r() < 0.5 ? -1 : 1) * (k % 2 ? -1 : 1)
+      const s = t.spot(at, c * (t.wall[c < 0 ? 0 : 1][at] - 0.9))
+      const seen = PATH.filter((u) => this.sees(s.x, s.z, t.wrap(i + Math.round(on * u)))).length
+      if (seen <= most) continue
+      most = seen
+      this.postAt = at
+      this.post.set(s.x, s.y + 1.5 + this.r() * 2.6, s.z)
+    }
+  }
+
+  /** Is the straight line from (x, z) to the road at point `i` free of barriers? */
+  private sees(x: number, z: number, i: number) {
+    const { t } = this
+    for (let k = 1; k < 8; k++) {
+      const [px, pz] = [x + ((t.xs[i] - x) * k) / 8, z + ((t.zs[i] - z) * k) / 8]
+      const j = t.at(px, pz)
+      const o = (px - t.xs[j]) * -t.dz[j] + (pz - t.zs[j]) * t.dx[j]
+      if (Math.abs(o) > t.wall[o < 0 ? 0 : 1][j]) return false
+    }
+    return true
+  }
+
   private get kind() {
     return (['post', 'air', 'post', 'nose', 'post'] as const)[Math.max(0, this.shot) % 5]
   }
@@ -163,7 +192,7 @@ export class Eye {
     const k = this.fresh ? 1 : 1 - Math.exp(-dt * 2)
     this.at.lerp(v, k)
     this.aim.lerp(w.set(0, y, wide ? 20 : 30), k)
-    this.lens(50, this.fresh ? 9 : dt)
+    this.lens(wide ? 50 : 64, this.fresh ? 9 : dt)
     this.near = clamp(this.at.y * 0.12, 1, 60)
     this.fresh = false
   }

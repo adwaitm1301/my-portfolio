@@ -109,79 +109,6 @@
   box-shadow: inset 0 0 0 2px var(--ink);
 }
 
-/* ---------- panels ---------- */
-.p-panel {
-  position: absolute;
-  border-radius: 18px;
-  background: var(--ink);
-  color: var(--paper);
-}
-.p-panel dt {
-  font-size: 15px;
-}
-.p-panel dd {
-  font-size: 19px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-.p-dock {
-  position: absolute;
-  right: 24px;
-  bottom: 24px;
-  left: 24px;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 10px;
-  pointer-events: none;
-}
-.p-dock > * {
-  pointer-events: auto;
-}
-.p-dock > div {
-  display: flex;
-  padding: 4px;
-  border-radius: 14px;
-  background: var(--ink);
-}
-.p-dock button,
-.p-dock select {
-  padding: 14px 20px;
-  border-radius: 14px;
-  background: var(--ink);
-  color: var(--paper);
-  font-size: 17px;
-}
-.p-dock > div button {
-  padding: 10px 16px;
-  border-radius: 10px;
-}
-.p-dock button[aria-pressed='true'] {
-  background: var(--paper);
-  color: var(--ink);
-}
-.p-dock .p-hot {
-  background: var(--hot);
-  color: var(--ink);
-}
-.p-dock .p-hot:disabled {
-  background: #cbb6a4;
-}
-.p-hint {
-  position: absolute;
-  bottom: 22px;
-  left: 50%;
-  width: max-content;
-  max-width: calc(100% - 32px);
-  padding: 9px 16px;
-  border-radius: 12px;
-  background: var(--ink);
-  color: var(--paper);
-  font-size: 15px;
-  font-weight: 600;
-  transform: translateX(-50%);
-}
-
 /* ---------- cards ---------- */
 .p-card {
   position: absolute;
@@ -297,24 +224,13 @@
 .play[data-touch] .p-pedals {
   display: flex;
 }
-.play[data-touch] .p-hint {
-  display: none;
-}
 @media (max-width: 759px), (pointer: coarse) and (max-width: 1100px), (pointer: coarse) and (max-height: 540px) {
   .p-pedals {
     display: flex;
   }
-  .p-hint {
-    display: none;
-  }
 }
 
-/* ---------- train the bot ---------- */
-.p-dock select {
-  border: 0;
-  font-weight: 700;
-  cursor: pointer;
-}
+/* ---------- circuit picker ---------- */
 .t-places {
   display: flex;
   flex-wrap: wrap;
@@ -333,72 +249,6 @@
 .t-places button[aria-pressed='true'] {
   background: var(--hot);
 }
-.t-stats {
-  top: 78px;
-  left: 24px;
-  width: 288px;
-  padding: 18px 20px;
-}
-.t-stats h2 {
-  font-size: 32px;
-  line-height: 1;
-}
-.t-stats dl {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  margin: 14px 0;
-}
-.t-stats figcaption {
-  margin-top: 8px;
-  font-size: 14px;
-}
-.t-net {
-  top: 20px;
-  right: 24px;
-  width: 340px;
-  padding: 8px;
-}
-.t-net canvas {
-  display: block;
-  width: 100%;
-}
-.t-clock {
-  top: 20px;
-  left: 50%;
-  min-width: 170px;
-  padding: 10px 24px 14px;
-  text-align: center;
-  transform: translateX(-50%);
-}
-.t-clock b {
-  display: block;
-  font-family: var(--font-funnel), sans-serif;
-  font-size: 48px;
-  line-height: 1.05;
-  font-variant-numeric: tabular-nums;
-}
-.t-clock span {
-  font-weight: 600;
-}
-.t-count {
-  position: absolute;
-  top: 30%;
-  left: 50%;
-  color: var(--paper);
-  font-family: var(--font-funnel), sans-serif;
-  font-size: 200px;
-  font-weight: 700;
-  line-height: 1;
-  transform: translateX(-50%);
-  animation: t-pop 0.9s cubic-bezier(0.16, 1, 0.3, 1);
-}
-@keyframes t-pop {
-  from {
-    opacity: 0;
-    transform: translateX(-50%) scale(1.5);
-  }
-}
 @media (max-width: 759px) {
   .p-bar {
     top: 12px;
@@ -413,30 +263,6 @@
     bottom: 14px;
     left: 14px;
     width: calc(100% - 28px);
-  }
-  .t-stats {
-    top: 58px;
-    right: 12px;
-    left: 12px;
-    width: auto;
-    padding: 14px 16px;
-  }
-  .t-stats svg {
-    height: 40px;
-  }
-  .t-net {
-    top: auto;
-    right: 12px;
-    bottom: 156px;
-    width: 190px;
-  }
-  .p-dock {
-    right: 12px;
-    bottom: 14px;
-    left: 12px;
-  }
-  .p-dock .p-hot {
-    width: 100%;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -596,17 +422,6 @@
     top: 56px;
     right: auto;
     left: 12px;
-  }
-  .t-side {
-    top: 12px;
-    right: 12px;
-    left: auto;
-    flex-direction: column;
-  }
-  .play:has(.t-side) .t-clock {
-    top: 12px;
-    left: 12px;
-    transform: none;
   }
   .c-side button {
     padding: 8px 11px;

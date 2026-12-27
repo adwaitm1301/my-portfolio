@@ -15,30 +15,53 @@ function round(g: THREE.BufferGeometry, mid: THREE.Vector3, up = 0.3) {
 }
 const grey = (shade: number) => `hsl(0, 0%, ${Math.round(shade)}%)`
 
-/** A broad tree, five metres tall before it is scaled. */
-export function tree(seed: number, cards = 15) {
+const at = new THREE.Vector3()
+/**
+ * One clump of leaves. All four corners sit on the same spot: `leaves` pulls them apart into a picture that
+ * always faces you, so a tree never shows the edge of a card. How far apart is kept in the length of the normal.
+ */
+function clump(b: Blocks, p: THREE.Vector3, size: number, mid: THREE.Vector3, shade: number, r: () => number) {
+  const cell = Math.floor(r() * 4)
+  const [u, v] = [(cell % 2) / 2, (cell >> 1) / 2]
+  n.copy(p).sub(mid).normalize()
+  n.y = n.y * 0.85 + 0.25
+  n.normalize().multiplyScalar(size)
+  const g = new THREE.BufferGeometry()
+  const four = (q: number[]) => new THREE.Float32BufferAttribute([...q, ...q, ...q, ...q], 3)
+  g.setAttribute('position', four(p.toArray()))
+  g.setAttribute('normal', four(n.toArray()))
+  const [near, far] = [0.004, 0.496]
+  g.setAttribute('uv', new THREE.Float32BufferAttribute([u + near, v + near, u + far, v + near, u + far, v + far, u + near, v + far], 2))
+  g.setIndex([0, 3, 2, 0, 2, 1])
+  b.add(g, grey(shade))
+}
+
+/** A broad tree, six metres tall before it is scaled. */
+export function tree(seed: number, clumps = 18) {
   const r = rng(seed)
   const b = new Blocks('plaster')
-  b.add(new THREE.CylinderGeometry(0.13, 0.23, 2.4, 6, 1, true), '#6b5847', place(0, 1.2, 0))
-  for (let k = 0; k < 3; k++) {
-    const a = k * 2.1 + r()
-    b.add(new THREE.CylinderGeometry(0.05, 0.11, 1.8, 4, 1, true), '#6b5847', place(Math.cos(a) * 0.5, 2.85, Math.sin(a) * 0.5, Math.sin(a) * 0.62, 0, -Math.cos(a) * 0.62))
+  const [bark, lean] = ['#6f5d4c', (r() - 0.5) * 0.3]
+  b.add(new THREE.CylinderGeometry(0.12, 0.25, 2.7, 6, 1, true), bark, place(lean * 0.5, 1.35, 0, 0, 0, -lean * 0.3))
+  for (let k = 0; k < 4; k++) {
+    const a = k * 1.75 + r()
+    b.add(new THREE.CylinderGeometry(0.04, 0.11, 2, 4, 1, true), bark, place(lean + Math.cos(a) * 0.55, 3, Math.sin(a) * 0.55, Math.sin(a) * 0.62, 0, -Math.cos(a) * 0.62))
   }
   b.on('leaf')
-  const mid = new THREE.Vector3(0, 3.9, 0)
-  for (let i = 0; i < cards; i++) {
-    const t = Math.acos(1 - 1.55 * ((i + 0.5) / cards))
-    const a = i * 2.4 + r() * 0.5
-    const d = 0.75 + r() * 0.65
-    const s = 2.5 + r() * 0.7
-    const m = place(Math.sin(t) * Math.cos(a) * d * 1.25, 3.9 + Math.cos(t) * d, Math.sin(t) * Math.sin(a) * d * 1.25, r() * 3, r() * 3, r() * 3)
-    // darker towards the inside
-    b.add(round(new THREE.PlaneGeometry(s, s).applyMatrix4(m), mid, 0.25), grey(62 + d * 26))
+  const [wide, high] = [1.7 + r() * 0.35, 1.35 + r() * 0.35]
+  const mid = new THREE.Vector3(lean, 3.9, 0)
+  // a dark heart, then a skin of lighter clumps from the top down
+  for (let k = 0; k < 3; k++) clump(b, at.set(lean + Math.cos(k * 2.1) * 0.7, 3.5 + k * 0.45, Math.sin(k * 2.1) * 0.7), 1.35, mid, 40, r)
+  for (let i = 0; i < clumps; i++) {
+    const t = Math.acos(1 - 1.58 * ((i + 0.5) / clumps))
+    const a = i * 2.4 + r() * 0.6
+    const d = 0.82 + r() * 0.38
+    at.set(lean + Math.sin(t) * Math.cos(a) * wide * d, mid.y + Math.cos(t) * high * d, Math.sin(t) * Math.sin(a) * wide * d)
+    clump(b, at, 0.92 + r() * 0.42, mid, 70 + Math.cos(t) * 14 + r() * 12, r)
   }
   return b
 }
 
-/** A stand of trees seen from a distance: a few big cards for each crown, no branches. About 14 metres across. */
+/** A stand of trees seen from a distance: bigger clumps, no branches, bushes round its foot. About 14 metres across. */
 export function copse(seed: number, crowns = 5) {
   const r = rng(seed)
   const b = new Blocks('leaf')
@@ -46,13 +69,15 @@ export function copse(seed: number, crowns = 5) {
   for (let c = 0; c < crowns; c++) {
     const a = (c / crowns) * 6.28 + r()
     const d = c ? 3 + r() * 3.6 : 0
-    const h = 5.2 + r() * 3.2
-    mid.set(Math.cos(a) * d, h - 2, Math.sin(a) * d)
-    for (let k = 0; k < 5; k++) {
-      const s = 5.4 + r() * 1.6
-      const [u, v] = [k * 1.26 + r() * 0.5, k === 4 ? 0 : 0.9]
-      const m = place(mid.x + Math.cos(u) * v, mid.y + (k === 4 ? 1.5 : r() - 0.7), mid.z + Math.sin(u) * v, k === 4 ? -1.45 : r() * 0.5 - 0.25, -u + 1.57, r() * 6)
-      b.add(round(new THREE.PlaneGeometry(s, s).applyMatrix4(m), mid), grey(58 + r() * 26))
+    const h = 5.4 + r() * 3.4
+    const tone = r() * 12
+    mid.set(Math.cos(a) * d, h - 2.5, Math.sin(a) * d)
+    clump(b, at.set(mid.x, 1.3 + r() * 0.5, mid.z), 1.9, mid, 46 + tone, r)
+    for (let k = 0; k < 6; k++) {
+      const t = Math.acos(1 - 1.4 * ((k + 0.5) / 6))
+      const q = k * 2.4 + r()
+      at.set(mid.x + Math.sin(t) * Math.cos(q) * 1.75, mid.y + Math.cos(t) * 1.6, mid.z + Math.sin(t) * Math.sin(q) * 1.75)
+      clump(b, at, 1.75 + r() * 0.5, mid, 62 + Math.cos(t) * 13 + tone, r)
     }
   }
   return b
@@ -62,14 +87,115 @@ export function copse(seed: number, crowns = 5) {
 export function hedge(seed: number) {
   const r = rng(seed)
   const b = new Blocks('leaf')
-  const mid = new THREE.Vector3(0, 0.2, 0)
-  for (let k = 0; k < 5; k++) {
-    const x = (k - 2) * 1.5
-    mid.x = x
-    for (const a of [0.35, -0.5]) b.add(round(new THREE.PlaneGeometry(2.7, 2.3).applyMatrix4(place(x, 0.85 + r() * 0.25, 0, 0, a + r() * 0.3, r() * 0.4)), mid), grey(50 + r() * 22))
+  const mid = new THREE.Vector3()
+  for (let k = 0; k < 8; k++) {
+    const x = (k - 3.5) * 0.95
+    mid.set(x, -0.1, 0)
+    clump(b, at.set(x, 0.72 + r() * 0.2, (r() - 0.5) * 0.3), 0.92 + r() * 0.16, mid, 56 + r() * 20, r)
   }
   return b
 }
+
+const LEAF = 512
+/** Broad leaves: four pictures of a clump about two metres across. */
+export function foliage() {
+  const S = LEAF
+  const cv = document.createElement('canvas')
+  cv.width = cv.height = S
+  const g = cv.getContext('2d', { willReadFrequently: true })!
+  const r = rng(11)
+  const leaf = (x: number, y: number, l: number, a: number) => {
+    const [c, s] = [Math.cos(a) * l, Math.sin(a) * l]
+    g.beginPath()
+    g.moveTo(x - c, y - s)
+    g.quadraticCurveTo(x - s * 0.72, y + c * 0.72, x + c, y + s)
+    g.quadraticCurveTo(x + s * 0.72, y - c * 0.72, x - c, y - s)
+    g.fill()
+  }
+  for (let q = 0; q < 4; q++) {
+    const [cx, cy] = [128 + (q % 2) * 256, 128 + (q >> 1) * 256]
+    g.save()
+    g.beginPath()
+    g.rect(cx - 126, cy - 126, 252, 252)
+    g.clip()
+    const twigs = Array.from({ length: 13 }, (_, k) => {
+      const [a, d] = [k * 2.4 + r() * 0.7, Math.sqrt((k + 0.4) / 13) * 82]
+      return [cx + Math.cos(a) * d, cy + 4 + Math.sin(a) * d * 0.94, 24 + r() * 15]
+    })
+    // from the dark inside out to the leaves that catch the light, which sit a little higher on every twig
+    for (const [light, many, long] of [[13, 420, 10], [24, 460, 9], [36, 400, 8.4], [48, 170, 7.6]])
+      for (let k = 0; k < many; k++) {
+        const [x, y, wide] = twigs[Math.floor(r() * 13)]
+        const [a, d] = [r() * 6.28, Math.sqrt(r()) * wide * (light < 20 ? 1.02 : 1.14)]
+        const up = -Math.sin(a) * (d / wide)
+        const l = light * (1 + 0.26 * up - (y - cy) / 420) * (0.86 + r() * 0.28)
+        g.fillStyle = `hsl(${104 - l * 0.6 + r() * 12}, ${36 + r() * 12}%, ${l}%)`
+        leaf(x + Math.cos(a) * d, y + Math.sin(a) * d - (light - 20) * 0.25, long * (0.75 + r() * 0.5), r() * 6.28)
+      }
+    g.restore()
+  }
+  // clear corners keep a green of their own, or trees would turn grey round the edges further away
+  const img = g.getImageData(0, 0, S, S).data
+  for (let i = 0; i < img.length; i += 4) if (img[i + 3] < 24) img.set([58, 78, 34, img[i + 3]], i)
+  const map = new THREE.DataTexture(new Uint8Array(img.buffer), S, S)
+  map.colorSpace = THREE.SRGBColorSpace
+  map.magFilter = THREE.LinearFilter
+  map.minFilter = THREE.LinearMipmapLinearFilter
+  map.generateMipmaps = true
+  map.needsUpdate = true
+  return map
+}
+
+/** The surface that turns every clump of leaves to face you, and how it looks from the sun. */
+export function leaves(map: THREE.Texture) {
+  const clock = { value: 0 }
+  /** Corners pulled apart. `more` runs with `k`, the way each corner went, and `grow`, how far. */
+  const face = (s: THREE.WebGLProgramParametersWithUniforms, near: number, more = '') => {
+    s.vertexShader = s.vertexShader.replace(
+      '#include <project_vertex>',
+      `#include <project_vertex>
+      float grow = length(normal), seat = position.x * 3.1 + position.z * 5.3 + position.y;
+      #ifdef USE_INSTANCING
+        grow *= length(instanceMatrix[0].xyz);
+        seat += instanceMatrix[3].x * .37;
+      #endif
+      vec2 k = sign(fract(uv * 2.) - .5) * vec2(1., -1.);
+      float roll = sin(seat * 7.) * .55;
+      k = mat2(cos(roll), sin(roll), -sin(roll), cos(roll)) * k;
+      mvPosition.xyz += vec3(k * grow, grow * ${near.toFixed(2)});
+      ${more}
+      gl_Position = projectionMatrix * mvPosition;`,
+    )
+  }
+  const m = new THREE.MeshStandardMaterial({ map, vertexColors: true, alphaTest: 0.4, alphaToCoverage: true, roughness: 0.9, shadowSide: THREE.DoubleSide })
+  m.onBeforeCompile = (s) => {
+    s.uniforms.clock = clock
+    // every clump is round as well as the whole tree, and moves a little in the wind
+    face(s, 0.35, 'mvPosition.xy += sin(clock * vec2(1.3, 1.9) + seat) * .035 * grow;\nvNormal = normalize(vNormal + vec3(k * .62, .3));')
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float clock;')
+    s.fragmentShader = soft(s.fragmentShader, LEAF)
+  }
+  m.customProgramCacheKey = () => 'leaves'
+  const shade = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking })
+  shade.onBeforeCompile = (s) => face(s, -0.6)
+  return { m, shade, clock }
+}
+
+/** What all foliage has in common, whatever is on the picture. */
+const soft = (shader: string, size: number) =>
+  shader
+    // alpha fades in the smaller copies of a picture: bring it back, so woods stay thick in the distance
+    .replace('#include <alphatest_fragment>', `diffuseColor.a *= 1. + max(0., log2(max(length(dFdx(vMapUv)), length(dFdy(vMapUv))) * ${size}.)) * .22;\n#include <alphatest_fragment>`)
+    // leaves that face away from you would mirror the whole sky, and look covered in frost
+    .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularF90 = 0.;\nmaterial.specularColorBlended *= .25;')
+    // with the sun behind them they glow instead
+    .replace(
+      '#include <lights_fragment_begin>',
+      `#include <lights_fragment_begin>
+      #if NUM_DIR_LIGHTS > 0
+        reflectedLight.directDiffuse += directLight.color * diffuseColor.rgb * vec3(1.2, 1.1, .45) * (.03 + .3 * pow(saturate(dot(geometryViewDir, -directLight.direction)), 3.));
+      #endif`,
+    )
 
 /** A palm for the distance: the same tree with a tenth of the leaves. */
 export function farPalm(seed: number) {
@@ -191,12 +317,10 @@ export function needles() {
   map.generateMipmaps = true
   map.anisotropy = 4
   map.needsUpdate = true
-  const m = new THREE.MeshStandardMaterial({ map, vertexColors: true, alphaTest: 0.36, side: THREE.DoubleSide, roughness: 0.85 })
+  const m = new THREE.MeshStandardMaterial({ map, vertexColors: true, alphaTest: 0.36, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.85 })
   m.onBeforeCompile = (s) => {
-    s.fragmentShader = s.fragmentShader
+    s.fragmentShader = soft(s.fragmentShader, S)
       .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace(/gl_FrontFacing \? 1\.0 : - 1\.0/, '1.0'))
-      // alpha fades in the smaller copies of a picture: bring it back, so woods stay thick in the distance
-      .replace('#include <alphatest_fragment>', 'diffuseColor.a *= 1. + max(0., log2(max(length(dFdx(vMapUv)), length(dFdy(vMapUv))) * 1024.)) * .22;\n#include <alphatest_fragment>')
       // looking up into the boughs from below
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= (gl_FrontFacing || vMapUv.x < .5) ? 1.45 : .5;')
   }

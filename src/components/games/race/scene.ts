@@ -1,9 +1,8 @@
 import * as THREE from 'three'
-import { Blocks, Stage, Wheel } from '../shared/kit'
+import { Stage, Wheel } from '../shared/kit'
 import type { Look } from '../shared/look'
 import { clamp, rng } from '../shared/rand'
-import { CROWD, EYES, School, SIGHT, type Brain, type Score } from './brain'
-import { DT, TOP, type Car } from './car'
+import { DT, TOP } from './car'
 import { LANDS, LINES, type Place } from './circuits'
 import { Dust } from './dust'
 import { Engine } from './engine'
@@ -16,14 +15,15 @@ import { quickest, type Line } from './line'
 import { SETTINGS } from './places'
 import { practice, Race, zones, type Entry, type Form, type Racer } from './race'
 import { print } from './sheet'
+import { Shelf } from './shelf'
 import { tarmac } from './tarmac'
-import { HALF, KERB, STEP, Track } from './track'
+import { STEP, Track } from './track'
 import { World } from './world'
 
 /** One of the real circuits, or a made-up one. */
 export type Where = Place | 'made'
-/** `intro` shows the bots racing on television. `learn` is the school. `race` is yours, and `done` is after your flag. */
-export type Phase = 'intro' | 'learn' | 'race' | 'done'
+/** `intro` shows the bots racing on television. `race` is yours, and `done` is after your flag. */
+export type Phase = 'intro' | 'race' | 'done'
 
 export interface Row {
   id: number
@@ -44,14 +44,14 @@ export interface Result {
   laps: number
   /** The highest generation you beat along with everything below it. 0 if the first one beat you. */
   beaten: number
-  own: boolean
   quickest: number
 }
 export type Mood = 'plain' | 'good' | 'bad'
 
 interface Events {
+  /** How much of the next circuit stands, from 0 to 1, and its road as soon as that is known. */
+  build(part: number, road: Track | null): void
   phase(p: Phase): void
-  score(history: Score[]): void
   result(r: Result): void
   hold(on: boolean): void
   say(text: string, mood: Mood): void
@@ -61,12 +61,12 @@ interface Events {
 export const YOURS = '#ff6f4a'
 /** From the youngest driver to the oldest. */
 const TEAMS = ['#97a1ac', '#1f7a4d', '#e3b21c', '#1d4f9e', '#0e8f92', '#7b3a8f', '#c2161f']
-const CRASHES = 1500
-const STACK = 6
+const WINDOWS = ['faceA', 'faceB', 'faceC', 'shops'] as const
+/** How far you can see, in metres. */
+const FAR = 2900
 
-const m4 = new THREE.Matrix4()
 const at = new THREE.Vector3()
-const tint = new THREE.Color()
+const rest = (ms = 0) => new Promise<void>((go) => setTimeout(go, ms))
 const bend = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - a))
 
 /** What a car's body is doing on its springs, remembered from picture to picture. */
@@ -82,12 +82,13 @@ export class RaceScene extends Stage {
   readonly wheel = new Wheel()
   readonly sound = new Engine()
   phase: Phase = 'intro'
-  /** How many times real time the school runs. */
-  speed = 8
+  /** Is there a whole circuit to drive on? */
+  ready = false
+  private gone = false
+  private shelf = new Shelf()
   paused = false
   /** Coloured marks along the quickest line. */
   help = true
-  school: School | null = null
   race: Race | null = null
   track!: Track
   line!: Line
@@ -99,20 +100,12 @@ export class RaceScene extends Stage {
   private flood = new Flood()
   private trims: Trim[] = []
   private tones: string[] = []
-  private wings: [number, number][] = []
   private star = 0
   private starAt = 0
-  private own = false
   private laps = 3
   private flown = 0
-  private purse = 0
-  private wasOut = new Uint8Array(CROWD)
-  private stacks: THREE.InstancedMesh
-  private piles = new Map<number, number>()
-  private rays: THREE.LineSegments
   private guide = new Guide()
-  private far = 0
-  private above = false
+  private bounce = new THREE.HemisphereLight('#000000', '#000000', 1)
   private shift = 0
   private slow = 0
   private endAt = 0
@@ -120,37 +113,32 @@ export class RaceScene extends Stage {
   private font: string
   private known = { lamps: 0, going: false, spun: false, warnings: 0, done: 0, ready: false, place: 0, record: 0 }
 
+  /** Call `open` once to get going. */
   constructor(canvas: HTMLCanvasElement, look: Look, public where: Where, private on: Events, private calm: boolean) {
     super(canvas, look, SETTINGS[where].hour, 0.0005)
-    this.camera.far = 2900
+    this.camera.far = FAR
     this.font = getComputedStyle(canvas).fontFamily
     print(look, this.font)
     tarmac(look)
     this.flood.wire(look)
     // light thrown back up by the ground, so nothing overhead turns green
-    const bounce = new THREE.HemisphereLight('#000000', '#000000', 1)
-    bounce.groundColor.setRGB(0.3, 0.17, 0.42)
-    this.scene.add(bounce)
-    this.fleet = new Fleet(look, CROWD, 8, this.font)
+    this.bounce.groundColor.setRGB(0.3, 0.17, 0.42)
+    this.scene.add(this.bounce)
+    this.fleet = new Fleet(look, 8, 8, this.font)
     this.scene.add(this.fleet.group, this.dust.group)
 
-    const tyre = new Blocks().finish(0.85).add(new THREE.LatheGeometry([[0.44, 0.02], [0.62, 0], [0.84, 0.03], [0.93, 0.12], [0.93, 0.36], [0.84, 0.45], [0.62, 0.48], [0.44, 0.46], [0.4, 0.24], [0.44, 0.02]].map(([x, y]) => new THREE.Vector2(x, y - 0.24)), 12), '#ffffff').geometry()
-    this.stacks = new THREE.InstancedMesh(tyre, look.m.paint, CRASHES)
-    this.stacks.receiveShadow = true
-    this.stacks.frustumCulled = false
-    this.stacks.count = 0
-    this.rays = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: '#ffe9a8', transparent: true, opacity: 0.85, toneMapped: false }))
-    this.rays.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(EYES.length * 6), 3))
-    this.rays.frustumCulled = false
-    this.scene.add(this.stacks, this.rays, this.guide.mesh)
+    this.scene.add(this.guide.mesh)
 
     this.wheel.onKey = (k) => this.key(k)
     addEventListener('keydown', this.glance)
     addEventListener('keyup', this.glance)
     canvas.addEventListener('webglcontextrestored', this.again)
-    this.lay()
-    this.watchBots()
-    this.run()
+    document.addEventListener('visibilitychange', this.away)
+  }
+
+  async open() {
+    await this.move(this.where)
+    if (!this.gone) this.run()
   }
 
   private key(k: string) {
@@ -172,9 +160,18 @@ export class RaceScene extends Stage {
   private glance = (e: KeyboardEvent) => {
     if (e.code === 'KeyB') this.eye.behind = e.type === 'keydown'
   }
-  /** The graphics driver dropped the page and came back. Everything returns by itself but the shadows, which are drawn only once. */
+  /** The graphics driver dropped the page and came back. Everything returns by itself but the sky and the shadows, which are drawn only once. */
   private again = () => {
+    const { hour } = this
+    this.hour = null!
+    this.light(hour)
     this.renderer.shadowMap.needsUpdate = true
+  }
+  /** Another tab is in front. The race waits, and so does the noise. */
+  private away = () => {
+    if (!document.hidden) return
+    if (this.phase === 'race' && !this.paused) this.pause()
+    else this.sound.still()
   }
   rescue() {
     const { race } = this
@@ -201,33 +198,50 @@ export class RaceScene extends Stage {
     this.on.phase(p)
   }
 
-  /** Build the circuit `where` points at, and let the family learn its way round. */
-  private lay() {
+  /** Let the family learn its way round the circuit `where` points at, then build it, a piece at a time. Yields how far it has got. */
+  private *lay(): Generator<number, void> {
+    const { where, scene } = this
+    const t = (this.track = where === 'made' ? new Track(1 + Math.floor(Math.random() * 9999)) : new Track(3, LINES[where], LANDS[where]))
+    const line = (this.line = quickest(t))
+    yield 0.06
+    this.forms = []
+    for (const e of FAMILY) {
+      this.forms.push(practice(t, line, e, rng(5)))
+      yield 0.06 + 0.24 * (this.forms.length / FAMILY.length)
+    }
+    this.forms.sort((a, b) => a.lap - b.lap)
+
     this.world?.dispose()
-    const real = this.where === 'made' ? null : this.where
-    const t = (this.track = real ? new Track(3, LINES[real], LANDS[real]) : new Track(1 + Math.floor(Math.random() * 9999)))
-    this.line = quickest(t)
-    const set = SETTINGS[this.where]
+    const set = SETTINGS[where]
     this.light(set.hour)
-    this.wings = zones(t, this.line)
-    this.world = new World(this.look, this.heaven, t, this.line, set, this.where, this.wings, this.font, this.flood)
-    this.scene.add(this.world.group)
-    this.fleet.light(set.hour)
+    // shade is lit by everything the sun falls on, and not by the blue sky alone
+    this.bounce.color.setRGB(0.66, 0.48, 0.2).multiplyScalar(set.hour.day)
+    // and by day the lamps behind the windows hardly show
+    for (const k of WINDOWS) {
+      const m = this.look.m[k]
+      m.userData.full ??= m.emissiveIntensity
+      m.emissiveIntensity = m.userData.full * (1 - 0.86 * set.hour.day)
+    }
+    yield 0.34
+    const wings = zones(t, line)
+    const world = (this.world = new World(this.look, this.shelf, this.flood, this.heaven, t, line, set, where, this.font))
+    yield 0.4
+    for (const part of world.raise(wings)) yield 0.4 + 0.52 * part
     this.flood.aim(t, set.flood?.[0], set.flood?.[1])
-    this.guide.lay(t, this.line)
+    yield 0.94
+    scene.add(world.group)
+    this.fleet.light(set.hour)
+    this.guide.lay(t, line)
     this.shade(0, 0, t.size + 30)
     this.sun.shadow.radius = 1.6
     // thinner air over a bigger circuit, so its far side stays clear
-    ;(this.scene.fog as THREE.FogExp2).density = 0.24 / t.size
-    this.eye = new Eye(t, this.world.land, rng(Math.floor(Math.random() * 1e6)), this.calm)
-    this.forms = FAMILY.map((e) => practice(t, this.line, e, rng(5))).sort((a, b) => a.lap - b.lap)
-    this.far = 0
+    ;(scene.fog as THREE.FogExp2).density = 0.24 / t.size
+    this.eye = new Eye(t, world.land, world.site.under, rng(Math.floor(Math.random() * 1e6)), this.calm)
     this.dust.clear()
   }
 
   /** A race between the bots, with nobody at the wheel, for the opening screen. */
   private watchBots() {
-    this.own = false
     this.line_up(this.forms, 99, true)
     // let them spread out first
     for (let k = 0; k < 60 * 7; k++) this.race!.step(0, 0)
@@ -245,7 +259,7 @@ export class RaceScene extends Stage {
       if (f) Object.assign(q, { habit: f.habit, pace: f.pace, solo: f.lap })
     })
     this.trims = race.racers.map(newTrim)
-    this.tones = race.racers.map((q, i) => (q.you ? YOURS : TEAMS[this.own ? 6 - i : Math.max(0, FAMILY.indexOf(q.entry))]))
+    this.tones = race.racers.map((q, i) => (q.you ? YOURS : TEAMS[Math.max(0, FAMILY.indexOf(q.entry))]))
     this.fleet.write(race.racers.map((q) => (q.you ? 'ADWAIT.SITE' : q.entry.name)))
     this.dust.clear()
     this.eye.cut()
@@ -253,17 +267,10 @@ export class RaceScene extends Stage {
     this.world.wave(() => '#0f2a16')
   }
 
-  /** Line up on the grid. `own` puts you against the class you trained yourself. */
-  start(laps = this.laps, own = this.own) {
-    let forms = this.forms
-    this.own = own && !!this.school?.ranking.length
-    if (this.own) {
-      const { ranking, gen } = this.school!
-      forms = ranking
-        .slice(0, 7)
-        .map((w, k) => practice(this.track, this.line, { name: `CLASS ${gen - 1} No. ${k + 1}`, gen: gen - 1, w }, rng(k + 5)))
-        .sort((a, b) => a.lap - b.lap)
-    }
+  /** Line up on the grid. */
+  start(laps = this.laps) {
+    if (!this.ready) return
+    const forms = this.forms
     this.laps = laps
     this.line_up(forms, laps, false)
     this.known = { lamps: 0, going: false, spun: false, warnings: 0, done: 0, ready: false, place: 0, record: 0 }
@@ -274,39 +281,46 @@ export class RaceScene extends Stage {
     this.go('race')
   }
 
-  /** The school: forty beginners on this circuit. */
-  learn() {
-    if (!this.school) this.school = new School(this.track, rng(Math.floor(Math.random() * 1e6)))
-    else if (this.school.track !== this.track) this.school.move(this.track)
-    this.race = null
-    this.sound.wake()
-    this.sound.still()
-    this.eye.cut()
-    this.on.score([...this.school.history])
-    this.go('learn')
-  }
-
   /** Back to the opening screen. */
   leave() {
+    if (!this.ready) return
     this.sound.still()
     this.watchBots()
     this.go('intro')
   }
 
-  move(where: Where) {
+  /** Go to another circuit. The page stays awake while it is built. */
+  async move(where: Where) {
     this.where = where
-    this.lay()
-    this.piles.clear()
-    this.stacks.count = 0
-    this.wasOut.fill(0)
-    if (this.phase === 'learn') return this.learn()
-    this.watchBots()
+    this.ready = false
+    this.sound.still()
+    this.on.build(0, null)
     if (this.phase !== 'intro') this.go('intro')
+    await rest(30)
+    for (const part of this.lay()) {
+      if (this.gone) return
+      this.on.build(part, this.track)
+      // the clock starts again with the new circuit: until then a late picture says nothing about how fast this computer draws
+      this.clock = this.slow = 0
+      await rest()
+    }
+    if (this.gone) return
+    this.watchBots()
+    // a surface seen for the first time takes a moment to compile
+    await Promise.race([this.renderer.compileAsync(this.scene, this.camera), rest(6000)])
+    if (this.gone) return
+    // the first picture is the slowest, so it is drawn before anyone looks
+    this.ready = true
+    this.clock = 0
+    this.draw(0, 0)
+    this.guide.mesh.visible = true
+    this.renderer.render(this.scene, this.camera)
+    await rest(30)
+    if (!this.gone) this.on.build(1, this.track)
   }
 
   protected step() {
-    if (this.paused) return
-    if (this.phase === 'learn') return this.teach()
+    if (this.paused || !this.ready) return
     const { race } = this
     if (!race) return
     const mine = this.phase === 'race'
@@ -321,40 +335,6 @@ export class RaceScene extends Stage {
       }
     }
     if (this.phase === 'intro' && race.order[0].car.gone > this.track.n * 6) this.watchBots()
-  }
-
-  private teach() {
-    const s = this.school!
-    const began = performance.now()
-    for (let i = 0; i < this.speed && performance.now() - began < this.purse; i++) {
-      const score = s.step()
-      s.cars.forEach((c, k) => {
-        if (c.out && !this.wasOut[k]) this.crash(c)
-        this.wasOut[k] = c.out ? 1 : 0
-      })
-      if (score) this.on.score([...s.history])
-    }
-    this.purse -= performance.now() - began
-  }
-
-  /** Every crash in training leaves a tyre where it happened, so the hardest corners grow the tallest stacks. */
-  private crash(c: Car) {
-    const t = this.track
-    if (Math.abs(c.o) < HALF || this.stacks.count >= CRASHES) return
-    const o = Math.sign(c.o) * (HALF + KERB + 0.9)
-    const x = Math.round((t.xs[c.i] - t.dz[c.i] * o) / 1.9)
-    const z = Math.round((t.zs[c.i] + t.dx[c.i] * o) / 1.9)
-    if (t.off(x * 1.9, z * 1.9) < HALF + 0.95) return
-    const key = x * 1000 + z
-    const n = this.piles.get(key) ?? 0
-    if (n >= STACK) return
-    this.piles.set(key, n + 1)
-    const i = this.stacks.count++
-    m4.makeTranslation(x * 1.9 + Math.sin(i * 7) * 0.05, t.ys[c.i] + 0.24 + n * 0.5, z * 1.9 + Math.cos(i * 5) * 0.05)
-    this.stacks.setMatrixAt(i, m4)
-    this.stacks.setColorAt(i, tint.set(n % 4 === 2 ? '#a81d13' : n % 4 === 3 ? '#cfcac0' : '#1d1d20'))
-    this.stacks.instanceMatrix.needsUpdate = true
-    this.stacks.instanceColor!.needsUpdate = true
   }
 
   /** Height of the road under a spot near point `i`. */
@@ -462,7 +442,7 @@ export class RaceScene extends Stage {
       if (rows.indexOf(q) < mine) break
       beaten = q.gen
     }
-    return { rows, laps: race.laps, beaten, own: this.own, quickest: race.record.lap }
+    return { rows, laps: race.laps, beaten, quickest: race.record.lap }
   }
 
   rows(race: Race): Row[] {
@@ -505,16 +485,14 @@ export class RaceScene extends Stage {
   }
 
   protected draw(dt: number, mix: number) {
+    if (!this.ready) return
     if (this.paused) dt = 0
-    this.purse = 10
     const { race, eye, fleet, phase } = this
-    const learning = phase === 'learn'
     const tall = this.camera.aspect < 1
     fleet.begin()
     let watch: THREE.Vector3 | null = null
     let jolt = 0
-    if (learning) this.class(dt)
-    else if (race) {
+    if (race) {
       const poses = race.racers.map((q) => this.sit(q, mix, dt))
       const you = race.you
       if (you && phase === 'race') {
@@ -540,11 +518,10 @@ export class RaceScene extends Stage {
         if (phase === 'done') this.sound.still()
       }
       this.jolt = Math.max(0, this.jolt - dt * 3)
-      race.racers.forEach((q, i) => fleet.add(poses[i], this.tones[i], eye.at, i))
+      race.racers.forEach((_, i) => fleet.add(poses[i], this.tones[i], eye.at, i))
       if (this.clock > this.slow) this.slowly(race)
     }
     fleet.end()
-    this.stacks.visible = this.rays.visible = learning
     const { mesh } = this.guide
     // not while the camera is still flying along the grid
     mesh.visible = this.help && phase === 'race' && !!race?.you && (race.phase === 'race' || this.calm || this.flown > 2.9)
@@ -561,24 +538,20 @@ export class RaceScene extends Stage {
     camera.lookAt(eye.aim)
     camera.fov = eye.fov
     camera.near = eye.near
+    camera.far = FAR
     this.frameUp(dt, tall)
-    if (learning !== this.above) {
-      this.above = learning
-      this.renderer.shadowMap.needsUpdate = true
-    }
-    this.world.draw(this.clock, eye.at, learning, watch)
-    // a tall phone screen needs the camera further back, which should not mean more haze
-    ;(this.scene.fog as THREE.FogExp2).density = (0.24 / this.track.size) * (learning ? Math.min(1, (1.9 * this.track.size) / eye.at.length()) : 1)
+    this.world.draw(this.clock, eye.at, false, watch)
     this.on.frame(this)
   }
 
-  /** On the opening screen the picture moves over to make room for the words. */
+  /** On the opening screen the picture moves over to make room for the words. On a phone it moves up, clear of the pedals. */
   private frameUp(dt: number, tall: boolean) {
     const { camera, canvas } = this
     const want = this.phase === 'intro' ? 1 : 0
     this.shift += (want - this.shift) * (this.clock < 0.5 ? 1 : 1 - Math.exp(-dt * 3))
     const [w, h] = [canvas.clientWidth || 1, canvas.clientHeight || 1]
-    if (this.shift > 0.004) camera.setViewOffset(w, h, tall ? 0 : -w * 0.17 * this.shift, tall ? h * 0.2 * this.shift : 0, w, h)
+    const up = tall ? 0.2 * this.shift + (this.phase === 'race' ? 0.06 : 0) : 0
+    if (this.shift > 0.004 || up) camera.setViewOffset(w, h, tall ? 0 : -w * 0.17 * this.shift, h * up, w, h)
     else {
       if (camera.view?.enabled) camera.clearViewOffset()
       camera.updateProjectionMatrix()
@@ -622,70 +595,17 @@ export class RaceScene extends Stage {
     this.sound.cheer(clamp(1.2 - d / 160, 0.12, 1))
   }
 
-  /** How many are still driving, and who leads. */
-  get pupils() {
-    const s = this.school
-    let running = 0
-    let lead = -1
-    s?.cars.forEach((c, i) => {
-      if (c.out) return
-      if (!c.lap) running++
-      if (lead < 0 || c.gone - c.start > s.cars[lead].gone - s.cars[lead].start) lead = i
-    })
-    return { running, lead, brain: s && lead >= 0 ? s.brains[lead] : null }
-  }
-
-  /** The whole circuit from the air, with forty beginners on it. */
-  private class(dt: number) {
-    const s = this.school!
-    const { eye, fleet, track: t } = this
-    const { lead, brain } = this.pupils
-    const wide = this.camera.aspect > 1.1
-    this.fit(wide, dt)
-    eye.over(this.clock, this.far, dt, wide)
-    // seen from high up, so larger than life
-    const big = Math.max(1, t.size / 150)
-    s.cars.forEach((c, i) => {
-      if (c.out) return
-      const k = (i === lead ? 2.1 : 1.5) * big
-      const p: Pose = { x: c.x, y: this.height(c.i, c.x, c.z) + 0.05, z: c.z, yaw: c.a, pitch: 0, lean: 0, steer: 0, roll: 0, wing: 0, stop: 0, scale: k }
-      fleet.add(p, i === lead ? '#d8330f' : i < 4 && s.gen > 1 ? '#e0a020' : '#c4c8d0', eye.at)
-    })
-    this.rays.visible = lead >= 0
-    if (lead >= 0 && brain) this.beams(s.cars[lead], brain)
-  }
-
-  /** Step back or closer until the whole circuit just fits between the panels. */
-  private fit(wide: boolean, dt: number) {
-    const t = this.track
-    if (!this.far) this.far = t.size * (wide ? 2.3 : 3.4)
-    let most = 0
-    for (let i = 0; i < t.n; i += 12) {
-      at.set(t.xs[i], t.ys[i], t.zs[i]).project(this.camera)
-      most = Math.max(most, Math.abs(at.x) / (wide ? 0.8 : 0.92), Math.abs(at.y) / 0.76)
-    }
-    this.far = clamp(this.far * (1 + clamp(most - 1, -0.3, 0.3) * Math.min(1, dt * 2.5)), t.size * 1.1, t.size * 4)
-  }
-
-  private beams(c: Car, b: Brain) {
-    const p = this.rays.geometry.getAttribute('position') as THREE.BufferAttribute
-    const y = this.track.ys[c.i]
-    EYES.forEach((e, i) => {
-      const d = b.seen[i] ** 2 * SIGHT
-      p.setXYZ(i * 2, c.x, y + 1.6, c.z)
-      p.setXYZ(i * 2 + 1, c.x + Math.cos(c.a + e) * d, y + 1.2, c.z + Math.sin(c.a + e) * d)
-    })
-    p.needsUpdate = true
-  }
-
   dispose() {
+    this.gone = true
     this.wheel.dispose()
     removeEventListener('keydown', this.glance)
     removeEventListener('keyup', this.glance)
     this.canvas.removeEventListener('webglcontextrestored', this.again)
+    document.removeEventListener('visibilitychange', this.away)
     this.guide.dispose()
     this.sound.close()
-    this.world.dispose()
+    this.world?.dispose()
+    this.shelf.dispose()
     this.fleet.dispose()
     this.dust.dispose()
     this.flood.dispose()

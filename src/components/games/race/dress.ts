@@ -40,6 +40,8 @@ export interface Site {
   parks: number[][]
   /** Red lights on the tips of the tallest buildings. */
   beacons: number[]
+  /** Stretches of road with something over them: first and last point. */
+  under: [number, number][]
 }
 
 const STEEL = '#a9acb3'
@@ -222,7 +224,7 @@ function pits(s: Site) {
       const face = (p: number[][], tone: string) => b.quad(c < 0 ? p : [p[1], p[0], p[3], p[2]], tone)
       b.on('plaster')
       face([P(0, -3.4, 1.9), P(1, -3.4, 1.9), P(1, 10.4, -1.2), P(0, 10.4, -1.2)], '#f4f3ef')
-      face([P(1, -3.4, 1.5), P(0, -3.4, 1.5), P(0, 10.4, -1.8), P(1, 10.4, -1.8)], '#c9c8c4')
+      b.under([P(1, -3.4, 1.5), P(0, -3.4, 1.5), P(0, 10.4, -1.8), P(1, 10.4, -1.8)], '#dcdbd6')
       face([P(0, -3.4, 1.5), P(1, -3.4, 1.5), P(1, -3.4, 1.9), P(0, -3.4, 1.9)], '#e9e7e1')
       b.on('paint').finish(0.4, 0.5)
       const y = 10.6 + Math.sin(((k + 0.5) / boxes) * Math.PI) * 3

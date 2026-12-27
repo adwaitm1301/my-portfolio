@@ -6,7 +6,7 @@ import type { Wheel } from './kit'
 import './play.css'
 
 export const GAMES = [
-  { href: '/journey/train', name: 'Train the bot' },
+  { href: '/journey/train', name: 'Grand Prix' },
   { href: '/journey/drive', name: 'Mumbai cab' },
   { href: '/journey/draw', name: 'Fool the AI' },
 ]

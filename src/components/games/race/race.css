@@ -3,7 +3,86 @@
   --r-good: #45d483;
   --r-top: #c08bff;
   --r-dim: #4a4259;
-  background: #a9b9c6;
+  --edge: 24px;
+  --under: 206px;
+  --dash: auto var(--edge) var(--edge) auto;
+  --dash-x: 0;
+  background: #2b2536;
+}
+
+/* ---------- while a circuit is being built ---------- */
+.r-play > canvas {
+  transition: opacity 0.5s ease;
+}
+.r-play > canvas[data-busy] {
+  opacity: 0;
+  transition-duration: 0.2s;
+}
+.r-plan {
+  position: absolute;
+  inset: 84px 40px 40px 736px;
+  width: calc(100% - 776px);
+  height: calc(100% - 124px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+.r-plan[data-on] {
+  opacity: 1;
+}
+.r-plan[data-wide] {
+  inset: 90px 24px 110px;
+  width: calc(100% - 48px);
+  height: calc(100% - 200px);
+}
+.r-plan path {
+  fill: none;
+  stroke: #453d55;
+  stroke-width: 16;
+  stroke-linejoin: round;
+}
+.r-plan path + path {
+  stroke: var(--hot);
+  stroke-width: 9;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  transition: stroke-dashoffset 0.25s linear;
+}
+@media (max-width: 1080px), (max-aspect-ratio: 1) {
+  .r-plan {
+    inset: 76px 24px auto;
+    width: calc(100% - 48px);
+    height: 28vh;
+  }
+}
+/* on a phone the card leaves a strip at the top, or beside it when held sideways */
+@media (max-width: 759px), (max-height: 540px) {
+  .r-plan:not([data-wide]) path {
+    stroke-width: 44;
+  }
+  .r-plan:not([data-wide]) path + path {
+    stroke-width: 26;
+  }
+}
+@media (max-width: 759px) {
+  .r-plan {
+    inset: 60px 24px auto;
+    height: 92px;
+  }
+}
+@media (max-height: 540px) {
+  .r-plan {
+    inset: 70px 12px 12px auto;
+    width: 108px;
+    height: calc(100% - 82px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .r-play > canvas,
+  .r-plan,
+  .r-plan path + path {
+    transition: none;
+  }
 }
 .r-hud {
   position: absolute;
@@ -307,8 +386,8 @@
 }
 .r-dash {
   position: absolute;
-  right: 24px;
-  bottom: 24px;
+  inset: var(--dash);
+  transform: translateX(var(--dash-x));
   display: grid;
   grid-template: 14px 72px / 62px 150px 12px 12px;
   gap: 9px 10px;
@@ -437,7 +516,49 @@
   font-weight: 700;
 }
 
-@media (pointer: coarse), (max-width: 759px) {
+@media (max-width: 759px) {
+  .r-table li {
+    grid-template-columns: 18px 4px 1fr 88px;
+    gap: 8px;
+    font-size: 15px;
+  }
+  .r-table em {
+    display: none;
+  }
+  .p-card .r-keys {
+    grid-template-columns: max-content;
+  }
+  .r-intro > div {
+    width: min(664px, calc(100% - 28px));
+    padding: 20px 18px;
+  }
+  .r-intro h1 {
+    font-size: 36px;
+  }
+  .r-intro p {
+    margin: 10px 0 14px;
+    font-size: 16px;
+  }
+  .r-intro .t-places {
+    gap: 6px;
+    margin-bottom: 14px;
+  }
+  .r-intro .t-places button {
+    padding: 7px 10px;
+    font-size: 14px;
+  }
+  .r-intro small {
+    margin-top: 12px;
+    font-size: 14px;
+  }
+}
+
+/* ---------- the race display on a small screen ---------- */
+@media (max-width: 899px), (max-height: 539px) {
+  .r-play {
+    --edge: 10px;
+    --under: 144px;
+  }
   .r-tower {
     top: 10px;
     left: 10px;
@@ -491,7 +612,7 @@
     font-size: 21px;
   }
   .r-lights {
-    top: 228px;
+    top: 10px;
     gap: 7px;
     padding: 8px 10px;
   }
@@ -500,21 +621,18 @@
     height: 28px;
   }
   .r-say {
-    top: 228px;
+    top: 58px;
     font-size: 17px;
   }
-  .r-keys,
-  .play .r-hud > canvas.r-map {
+  .play .r-hud > canvas.r-map,
+  .r-play > .r-keys {
     display: none;
   }
   .r-dash {
-    right: 50%;
-    bottom: 104px;
     grid-template: 10px 44px / 42px 92px 9px 9px;
     gap: 6px 7px;
     padding: 9px 10px;
     border-radius: 14px;
-    transform: translateX(50%);
   }
   .r-dash b {
     border-radius: 9px;
@@ -537,34 +655,122 @@
     -webkit-mask-image: radial-gradient(circle at center, #000 4px, transparent 4.6px);
     mask-image: radial-gradient(circle at center, #000 4px, transparent 4.6px);
   }
-  .r-table li {
-    grid-template-columns: 18px 4px 1fr 88px;
-    gap: 8px;
-    font-size: 15px;
+}
+@media (max-width: 759px) and (orientation: portrait) {
+  .r-lights,
+  .r-say {
+    top: 228px;
   }
-  .r-table em {
+}
+
+/* ---------- driving with a finger ---------- */
+/* The thumbs take both corners, so the speed goes up under the times, or between the car and the pedals on an upright phone.
+   The first rule is for the screens that always have pedals in play.css, the attribute is there after a touch. */
+@media (max-width: 759px), (pointer: coarse) and (max-width: 1100px), (pointer: coarse) and (max-height: 540px) {
+  .r-play {
+    --dash: var(--under) var(--edge) auto auto;
+  }
+  .r-play .r-keys,
+  .play .r-hud > canvas.r-map {
     display: none;
   }
+}
+.r-play[data-touch] {
+  --dash: var(--under) var(--edge) auto auto;
+}
+.r-play[data-touch] > .r-keys,
+.r-play[data-touch] .r-hud > canvas.r-map {
+  display: none;
+}
+@media (max-width: 759px) and (orientation: portrait), (pointer: coarse) and (max-width: 1100px) and (orientation: portrait) {
+  .r-play {
+    --dash: auto auto 104px 50%;
+    --dash-x: -50%;
+  }
+}
+@media (orientation: portrait) {
+  .r-play[data-touch] {
+    --dash: auto auto 104px 50%;
+    --dash-x: -50%;
+  }
+}
+
+/* ---------- a phone held sideways ---------- */
+@media (max-height: 540px) {
   .r-intro > div {
-    padding: 20px 18px;
+    bottom: 12px;
+    max-height: calc(100% - 72px);
+    padding: 14px 20px 16px;
   }
   .r-intro h1 {
-    font-size: 36px;
+    font-size: 27px;
   }
   .r-intro p {
-    margin: 10px 0 14px;
-    font-size: 16px;
+    max-width: none;
+    margin: 6px 0 10px;
+    font-size: 14px;
+    line-height: 1.35;
   }
   .r-intro .t-places {
     gap: 6px;
-    margin-bottom: 14px;
+    margin-bottom: 10px;
   }
   .r-intro .t-places button {
-    padding: 7px 10px;
+    padding: 5px 10px;
+    font-size: 14px;
+  }
+  .r-go .p-btn {
+    padding: 10px 18px;
+    font-size: 16px;
+  }
+  .r-laps button {
+    padding: 6px 11px;
     font-size: 14px;
   }
   .r-intro small {
+    margin-top: 10px;
+    font-size: 13px;
+  }
+}
+/* the card opens sideways too, so the result and the buttons are on screen together */
+@media (max-height: 540px) and (min-width: 600px) {
+  .r-play .p-card {
+    display: grid;
+    grid-template-columns: 212px minmax(0, 1fr);
+    width: min(780px, calc(100% - 28px));
+    max-height: calc(100% - 16px);
+  }
+  .r-play .p-card > div {
+    padding: 14px 20px;
+  }
+  .r-play .p-card h2 {
     margin-top: 12px;
+    font-size: 40px;
+  }
+  .r-play .p-card p {
+    font-size: 15px;
+    line-height: 1.4;
+  }
+  .r-play .p-card .p-note {
+    margin-top: 10px;
     font-size: 14px;
+  }
+  .r-play .p-links {
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .r-play .p-links .p-btn {
+    padding: 8px 14px;
+    font-size: 15px;
+  }
+  .r-play .r-table {
+    margin-bottom: 8px;
+  }
+  .r-play .r-table li {
+    padding: 1px 10px;
+    font-size: 14px;
+  }
+  .r-play .r-table i {
+    height: 14px;
   }
 }

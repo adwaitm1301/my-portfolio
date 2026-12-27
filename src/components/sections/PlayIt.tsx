@@ -16,8 +16,8 @@ const GAMES = [
     size: [1800, 1125],
     alt: 'Two Grand Prix cars racing through the streets of Monaco',
     color: '#c5d67c',
-    title: 'Train it, then race it',
-    text: 'Pick a real Grand Prix circuit and watch 40 tiny neural networks learn to drive it from nothing. Race the best one whenever you dare.',
+    title: 'Seven cars, one Grand Prix',
+    text: 'Line up on a real circuit against seven neural network drivers, from clumsy to sharp. Each of them learned to drive by crashing.',
   },
   {
     href: '/journey/draw',

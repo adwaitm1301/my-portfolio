@@ -40,6 +40,17 @@ export class Raised extends Blocks {
     up.elements[13] += this.lift
     return super.add(g, color, up, bend)
   }
+  /** Four corners of a ceiling. A flat `quad` always faces up, this always faces down. */
+  under(p: number[][], color: string) {
+    const [a, q, c] = p
+    const up = (q[2] - a[2]) * (c[0] - a[0]) > (q[0] - a[0]) * (c[2] - a[2])
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.Float32BufferAttribute(p.flat(), 3))
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(p.flatMap(([x, , z]) => [x, z]), 2))
+    g.setIndex(up ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3])
+    g.computeVertexNormals()
+    return this.add(g, color)
+  }
 }
 
 const CELL = 12
@@ -54,10 +65,13 @@ export class Terrain {
   readonly sea: number
   /** How far from the middle of the road the ground stays level with it: the barriers, or the back of the pits. */
   readonly rim: [Float32Array, Float32Array]
+  /** A lake inside the lap: where, how wide, and how high the water stands. */
+  readonly pond: { x: number; z: number; r: number; y: number } | null = null
   private cols: number
   private h: Float32Array
 
-  constructor(readonly t: Track, private hills: number, readonly wet: (x: number, z: number) => boolean, private bank = 0) {
+  /** `bank` is how much earth is piled up round the corners, `bowl` how far the country rises outside the lap. */
+  constructor(readonly t: Track, hills: number, private coast: (x: number, z: number) => boolean, bank = 0, bowl = 0, pond?: [number, number, number]) {
     const { n, xs, ys, zs } = t
     this.mean = ys.reduce((a, b) => a + b, 0) / n
     const shore = t.land.sea
@@ -68,10 +82,15 @@ export class Terrain {
     this.half = Math.ceil((t.size + 230) / CELL) * CELL
     const cols = (this.cols = (this.half * 2) / CELL + 1)
     this.h = new Float32Array(cols * cols)
+    if (pond) {
+      const [x, z, r] = pond
+      const beside = ys.filter((_, i) => Math.hypot(xs[i] - x, zs[i] - z) < r + 95)
+      this.pond = { x, z, r, y: Math.min(...beside) - 1.1 }
+    }
     for (let r = 0; r < cols; r++)
       for (let c = 0; c < cols; c++) {
         const [x, z] = [c * CELL - this.half, r * CELL - this.half]
-        if (wet(x, z)) {
+        if (coast(x, z)) {
           this.h[r * cols + c] = this.sea - 5
           continue
         }
@@ -86,8 +105,30 @@ export class Terrain {
         }
         const away = ease(26, 230, Math.sqrt(near))
         const roll = noise(x * 0.0065 + t.seed, z * 0.0065) * 1.4 + noise(x * 0.019, z * 0.019 + t.seed) * 0.4 - 0.7
-        this.h[r * cols + c] = sum / weight + roll * hills * 9 * away + (bank ? bank * this.berm(at, x, z) : 0)
+        let y = sum / weight + roll * hills * 9 * away + (bank ? bank * this.berm(at, x, z) : 0)
+        if (bowl && !this.within(x, z)) y += bowl * ease(42, 270, Math.sqrt(near))
+        if (this.pond) y += (this.pond.y - 2.6 - y) * (1 - ease(-16, 24, this.shore(x, z)))
+        this.h[r * cols + c] = y
       }
+  }
+
+  /** Metres from the water of the lake, below zero in it. Its edge wanders in and out. */
+  private shore(x: number, z: number) {
+    const p = this.pond!
+    const a = Math.atan2(z - p.z, x - p.x)
+    return Math.hypot(x - p.x, z - p.z) - p.r * (1 + 0.2 * Math.sin(a * 2 + 0.8) + 0.1 * Math.sin(a * 5))
+  }
+
+  wet(x: number, z: number) {
+    return this.coast(x, z) || (!!this.pond && this.shore(x, z) < 5)
+  }
+
+  /** Is this spot inside the lap? */
+  within(x: number, z: number) {
+    const { n, xs, zs } = this.t
+    let is = false
+    for (let i = 0, j = n - 4; i < n; j = i, i += 4) if (zs[i] > z !== zs[j] > z && x < ((xs[j] - xs[i]) * (z - zs[i])) / (zs[j] - zs[i]) + xs[i]) is = !is
+    return is
   }
 
   /** Earth piled up behind the barriers on the outside of the corners, for people to stand on. From 0 to 1. */

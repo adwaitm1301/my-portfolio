@@ -1,5 +1,7 @@
 import * as THREE from 'three'
+import { Blocks } from '../shared/kit'
 import type { Hour } from '../shared/look'
+import { path, place, slab } from '../shared/models'
 import { rng } from '../shared/rand'
 
 /** The lights of a city by direction: a row of coloured columns with dark between them. */
@@ -23,12 +25,11 @@ function skyline() {
 }
 
 /** Open water: ripples, the real sky mirrored in them, the sun's path, and after dark the lights of the town drawn out into long streaks. */
-export function water(normal: THREE.Texture, sky: THREE.CubeTexture, density: number, hour: Hour) {
+export function water(normal: THREE.Texture, density: number) {
   const city = skyline()
-  const glow = hour.night ? 0.5 + hour.night * 1.1 : 0
   const mat = new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
-    uniforms: { map: { value: normal }, cube: { value: sky }, city: { value: city }, glow: { value: glow }, sun: { value: hour.sun }, t: { value: 0 }, day: { value: hour.day }, dark: { value: hour.night }, haze: { value: hour.haze }, density: { value: density } },
+    uniforms: { map: { value: normal }, cube: { value: null }, city: { value: city }, glow: { value: 0 }, sun: { value: null }, t: { value: 0 }, day: { value: 0 }, dark: { value: 0 }, haze: { value: null }, density: { value: density } },
     vertexShader: 'varying vec3 w; void main(){ vec4 p = modelMatrix * vec4(position,1.); w = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
     fragmentShader: /* glsl */ `
       uniform sampler2D map, city; uniform samplerCube cube; uniform vec3 sun, haze; uniform float t, density, day, dark, glow; varying vec3 w;
@@ -51,4 +52,26 @@ export function water(normal: THREE.Texture, sky: THREE.CubeTexture, density: nu
       }`,
   })
   return { mat, city }
+}
+
+/** Put another sky over the water. */
+export function mirror({ uniforms: u }: THREE.ShaderMaterial, sky: THREE.CubeTexture, hour: Hour) {
+  u.cube.value = sky
+  u.sun.value = hour.sun
+  u.haze.value = hour.haze
+  u.day.value = hour.day
+  u.dark.value = hour.night
+  u.glow.value = hour.night ? 0.5 + hour.night * 1.1 : 0
+}
+
+/** A motor yacht about thirteen metres long, bow towards x. Only the hull takes the colour it is given. */
+export function yacht() {
+  const b = new Blocks().finish(0.2)
+  b.add(slab(path([[-6, 1.7], [-5.8, 0], [4, 0], [7.2, 1.9], [4, 1.8]]), 3.4, 0.3, (v) => void (v.z *= 1 - Math.max(0, v.x) * 0.12)), '#ffffff')
+  b.finish(0.2, 0, -1)
+  const decks = [path([[-4.6, 1.7], [2.4, 1.7], [0.9, 2.9], [-4.4, 2.9]]), path([[-3.6, 2.9], [0.2, 2.9], [-0.8, 3.8], [-3.5, 3.8]]), path([[-3, 3.8], [-1.2, 3.8], [-1.9, 4.5], [-2.9, 4.5]])]
+  decks.forEach((d, k) => b.add(slab(d, 2.7 - k * 0.6, 0.12), '#f4f2ec'))
+  b.finish(0.08, 0, -1).add(new THREE.BoxGeometry(5.2, 0.5, 2.78), '#10151d', place(-1.6, 2.35, 0)).add(new THREE.BoxGeometry(3.1, 0.4, 2.2), '#10151d', place(-1.7, 3.4, 0))
+  b.finish(0.4, 0.4, -1).add(new THREE.CylinderGeometry(0.04, 0.05, 1.8, 5), '#d5d7db', place(-2.4, 5.3, 0))
+  return b
 }

@@ -2,14 +2,12 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { Bar, Card } from '../shared/Shell'
-import type { Score } from './brain'
 import { PLACES } from './circuits'
-import { Chart, sketch } from './Classroom'
 import { clock, Hud, type HudHandle } from './Hud'
 import type { Mood, Phase, RaceScene, Result, Where } from './scene'
+import type { Track } from './track'
 import './race.css'
 
-const PACE = [1, 8, 32]
 const LAPS = [1, 3, 5]
 const STORE = 'grand-prix'
 const KEYS = [
@@ -32,6 +30,12 @@ const read = (): Book => {
   }
 }
 
+/** The road of a circuit as one line, and the frame it fits in. */
+const outline = ({ n, xs, zs, size }: Track) => {
+  const points = Array.from({ length: Math.floor(n / 3) }, (_, i) => `${Math.round(xs[i * 3])} ${Math.round(zs[i * 3])}`)
+  return { d: `M${points.join('L')}Z`, box: `${-size} ${-size} ${size * 2} ${size * 2}` }
+}
+
 function Keys() {
   return (
     <dl className="r-keys">
@@ -45,18 +49,17 @@ function Keys() {
   )
 }
 
-export default function TrainGame() {
+export default function RaceGame() {
   const canvas = useRef<HTMLCanvasElement>(null)
-  const net = useRef<HTMLCanvasElement>(null)
-  const alive = useRef<HTMLElement>(null)
   const hud = useRef<HudHandle | null>(null)
   const game = useRef<RaceScene | null>(null)
-  const [state, setState] = useState<'loading' | 'ready' | 'broken'>('loading')
+  const [broken, setBroken] = useState(false)
+  /** How much of the circuit stands. 1 is all of it. */
+  const [built, setBuilt] = useState(0)
+  const [plan, setPlan] = useState<ReturnType<typeof outline> | null>(null)
   const [phase, setPhase] = useState<Phase>('intro')
   const [where, setWhere] = useState<Where>('monaco')
   const [laps, setLaps] = useState(3)
-  const [pace, setPace] = useState(8)
-  const [log, setLog] = useState<Score[]>([])
   const [word, setWord] = useState<{ text: string; mood: Mood; id: number } | null>(null)
   const [end, setEnd] = useState<Result | null>(null)
   const [quiet, setQuiet] = useState(false)
@@ -65,8 +68,8 @@ export default function TrainGame() {
 
   useEffect(() => {
     let dead = false
-    let tick = 0
     let id = 0
+    let road: Track | null = null
     setBook(read())
     Promise.all([import('./scene'), import('../shared/look').then((m) => m.Look.load(true))])
       .then(([{ RaceScene }, look]) => {
@@ -76,28 +79,26 @@ export default function TrainGame() {
           look,
           'monaco',
           {
+            build: (part, t) => {
+              setBuilt(part)
+              if (t !== road) setPlan(t && outline(t))
+              road = t
+            },
             phase: (p) => {
               setPhase(p)
               setWord(null)
               if (p !== 'done') setEnd(null)
             },
-            score: setLog,
             result: setEnd,
             hold: setHeld,
             say: (text, mood) => setWord({ text, mood, id: ++id }),
-            frame: (s) => {
-              hud.current?.update(s)
-              if (s.phase !== 'learn') return
-              const { running, brain } = s.pupils
-              if (alive.current) alive.current.textContent = `${running} of 40`
-              if (brain && net.current && tick++ % 3 === 0) sketch(net.current, brain)
-            },
+            frame: (s) => hud.current?.update(s),
           },
           matchMedia('(prefers-reduced-motion: reduce)').matches,
         )
-        setState('ready')
+        return game.current.open()
       })
-      .catch(() => !dead && setState('broken'))
+      .catch(() => !dead && setBroken(true))
     return () => {
       dead = true
       game.current?.dispose()
@@ -118,27 +119,31 @@ export default function TrainGame() {
     if (!end || !mine?.best || where === 'made') return
     const was = read()
     const old = was[where]
-    const next = { ...was, [where]: { lap: old ? Math.min(old.lap, mine.best) : mine.best, beaten: Math.max(old?.beaten ?? 0, end.own ? 0 : end.beaten) } }
+    const next = { ...was, [where]: { lap: old ? Math.min(old.lap, mine.best) : mine.best, beaten: Math.max(old?.beaten ?? 0, end.beaten) } }
     setBook(next)
     try {
       localStorage.setItem(STORE, JSON.stringify(next))
     } catch {}
   }, [end, mine?.best, where])
 
-  const last = log[log.length - 1]
-  const best = log.reduce((m, s) => (s.lap && (!m || s.lap < m) ? s.lap : m), 0)
-  const ready = state === 'ready'
+  const ready = built === 1
   const name = PLACES.find((p) => p.id === where)?.name ?? 'the made-up road'
   const next = PLACES[(PLACES.findIndex((p) => p.id === where) + 1) % PLACES.length]
   const done = book[where]
   const move = (to: Where) => {
     setWhere(to)
-    game.current?.move(to)
+    void game.current?.move(to)
   }
 
   return (
     <div className="play r-play">
-      <canvas ref={canvas} aria-label={phase === 'learn' ? 'Forty small cars learning to drive around a circuit' : 'A Grand Prix'} />
+      <canvas ref={canvas} data-busy={!ready || undefined} aria-label="A Grand Prix" />
+      {plan && !broken && (
+        <svg className="r-plan" data-on={!ready || undefined} viewBox={plan.box} aria-hidden="true">
+          <path d={plan.d} />
+          <path d={plan.d} pathLength={1} style={{ strokeDashoffset: 1 - built }} />
+        </svg>
+      )}
 
       {phase === 'intro' && (
         <div className="p-intro r-intro">
@@ -149,7 +154,7 @@ export default function TrainGame() {
               A tiny neural network learned these circuits by crashing. The seven cars on the grid are its best drivers after 25, 60,
               130 and up to 2,000 generations of practice. The young ones wobble. See how far up the family you get.
             </p>
-            {state === 'broken' ? (
+            {broken ? (
               <p>This browser can’t run 3D graphics. Fool the AI works without it.</p>
             ) : (
               <>
@@ -161,8 +166,8 @@ export default function TrainGame() {
                   ))}
                 </div>
                 <div className="r-go">
-                  <button type="button" className="p-btn" disabled={!ready} onClick={() => game.current?.start(laps, false)}>
-                    {ready ? 'Go to the grid' : 'Building the circuit'}
+                  <button type="button" className="p-btn" disabled={!ready} onClick={() => game.current?.start(laps)}>
+                    {ready ? 'Go to the grid' : `Building ${name}`}
                   </button>
                   <div className="r-laps" role="group" aria-label="Laps">
                     {LAPS.map((n) => (
@@ -171,9 +176,6 @@ export default function TrainGame() {
                       </button>
                     ))}
                   </div>
-                  <button type="button" className="p-btn p-line" disabled={!ready} onClick={() => game.current?.learn()}>
-                    Train your own
-                  </button>
                 </div>
               </>
             )}
@@ -199,7 +201,7 @@ export default function TrainGame() {
       )}
       {phase === 'race' && (
         <>
-          <p className="r-say" role="status" key={word?.id} data-mood={word?.mood} hidden={!word}>
+          <p className="r-say" role="status" key={word?.id} data-mood={word?.mood} hidden={!word || held}>
             {word?.text}
           </p>
           <Keys />
@@ -223,60 +225,6 @@ export default function TrainGame() {
         </Card>
       )}
 
-      {phase === 'learn' && (
-        <>
-          <Bar here="/journey/train" />
-          <section className="p-panel t-stats" aria-label="Training progress">
-            <h2>Generation {(last?.gen ?? 0) + 1}</h2>
-            <dl>
-              <div>
-                <dt>Still driving</dt>
-                <dd ref={alive} />
-              </div>
-              <div>
-                <dt>{best ? 'Best lap' : 'Best so far'}</dt>
-                <dd>{best ? clock(best, 1) : last ? `${Math.round(Math.max(...log.map((s) => s.best)) * 100)}% of a lap` : 'No runs yet'}</dd>
-              </div>
-            </dl>
-            <Chart log={log} />
-          </section>
-          <section className="p-panel t-net" aria-label="The leader's neural network">
-            <canvas ref={net} width={520} height={380} />
-          </section>
-          <div className="p-dock">
-            <button type="button" onClick={() => game.current?.leave()}>
-              Race the family
-            </button>
-            <div role="group" aria-label="Training speed">
-              {PACE.map((n) => (
-                <button
-                  key={n}
-                  type="button"
-                  aria-pressed={pace === n}
-                  onClick={() => {
-                    setPace(n)
-                    if (game.current) game.current.speed = n
-                  }}
-                >
-                  {n}x
-                </button>
-              ))}
-            </div>
-            <select aria-label="Circuit" value={where} onChange={(e) => move(e.target.value as Where)}>
-              {PLACES.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-              <option value="made">Made-up road</option>
-            </select>
-            <button type="button" className="p-hot" disabled={!last} onClick={() => game.current?.start(laps, true)}>
-              {last ? 'Race your best seven' : 'First run underway'}
-            </button>
-          </div>
-        </>
-      )}
-
       {phase === 'done' && end && mine && (
         <Card
           color={mine.place === 1 ? '#8fd0a8' : '#ff6f4a'}
@@ -296,29 +244,19 @@ export default function TrainGame() {
             ))}
           </ol>
           <p>
-            {end.own
-              ? mine.place === 1
-                ? 'Your class still has a lot to learn. Give them more generations and come back.'
-                : 'You trained them, and now they are in front of you.'
-              : mine.place === 1
-                ? 'You beat 2,000 generations of practice. It has no answer to that on this circuit.'
-                : end.beaten
-                  ? `You beat everything up to generation ${end.beaten}. The next one has crashed a lot more than you have.`
-                  : 'Even generation 25 got away. Follow the line on the road, brake where it turns red, and try again.'}
+            {mine.place === 1
+              ? 'You beat 2,000 generations of practice. It has no answer to that on this circuit.'
+              : end.beaten
+                ? `You beat everything up to generation ${end.beaten}. The next one has crashed a lot more than you have.`
+                : 'Even generation 25 got away. Follow the line on the road, brake where it turns red, and try again.'}
           </p>
           <div className="p-links">
             <button type="button" className="p-btn" autoFocus onClick={() => game.current?.start()}>
               Race again
             </button>
-            {end.own ? (
-              <button type="button" className="p-btn p-line" onClick={() => game.current?.learn()}>
-                Keep training them
-              </button>
-            ) : (
-              <button type="button" className="p-btn p-line" onClick={() => move(next.id)}>
-                Next: {next.name}
-              </button>
-            )}
+            <button type="button" className="p-btn p-line" onClick={() => move(next.id)}>
+              Next: {next.name}
+            </button>
             <button type="button" className="p-btn p-line" onClick={() => game.current?.leave()}>
               All circuits
             </button>

@@ -27,6 +27,10 @@ export interface Setting {
   town?: { step: number; keep: number; tall: number }
   /** Streets with towers. */
   city?: Town
+  /** Small painted houses packed up the hills outside the lap: how high those rise, and the ground between them. */
+  barrio?: { bowl: number; soil: string }
+  /** A lake inside the lap: x, z and how wide. */
+  pond?: [number, number, number]
   /** Walls right beside the road, as on a street circuit. */
   street?: boolean
   palms?: boolean
@@ -91,6 +95,6 @@ export const SETTINGS: Record<Place | 'made', Setting> = {
   silverstone: { ...FIELD, ...OPEN, trees: 700, open: 0.7, hills: 0.6 },
   monza: { ...FIELD, ...OPEN, bank: 3, trees: 1700, open: -1.1, hills: 0.7, kerb: ['#b3221a', '#e6e0d4', '#2a7a45', '#e6e0d4'] },
   spa: { ...FIELD, ...OPEN, fields: [['#f4f6d8', 0], ['#e2f0c0', 0], ['#c0a865', 1], ['#d3e6b0', 0], ['#ffffff', 0], ['#b9d39a', 0]], firs: true, trees: 1900, open: -1.3, tones: ['#c9dcc0', '#b7d0b0', '#e6efc6'], hills: 2.6 },
-  interlagos: { ...FIELD, bank: 4, trees: 560, open: 0.3, land: '#e6d9a4', town: { step: 44, keep: 0.3, tall: 20 }, hills: 1.5 },
+  interlagos: { ...FIELD, bank: 4, trees: 760, open: 0, land: '#e6d9a4', barrio: { bowl: 27, soil: '#b7a692' }, pond: [44, 112, 50], hills: 1.1 },
   austin: { ...FIELD, ...OPEN, bank: 5, fields: [['#f6dfa6', 0], ['#bda065', 1], ['#e9e0a8', 0], ['#a08a58', 0.9], ['#ffe9b8', 0], ['#d8d9a0', 0]], trees: 760, open: 0.4, land: '#f0dca0', edge: ['#a3a09c', '#a3a09c'], hills: 1.2, kerb: ['#b3221a', '#e6e0d4', '#27418a', '#e6e0d4'], stripes: ['#a8261e', '#e6e0d4', '#27418a'] },
 }

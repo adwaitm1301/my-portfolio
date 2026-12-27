@@ -35,7 +35,7 @@ function walls(b: Raised, on: Surface, x: number, z: number, w: number, d: numbe
 }
 
 /** A building on sloping ground, its foot at the lowest corner. Far from the road it is only walls and a roof. */
-export function block(b: Raised, h: House, base: number, near: boolean, r: Rand) {
+export function block(b: Raised, h: House, base: number, near: boolean, r: Rand, paint?: string) {
   b.lift = base
   if (near) {
     house(b, h, r, false)
@@ -44,7 +44,7 @@ export function block(b: Raised, h: House, base: number, near: boolean, r: Rand)
   }
   const top = 0.4 + Math.max(1, Math.round(h.h / FLOOR)) * FLOOR
   const deco = h.kind === 'deco'
-  const tone = deco ? WARM[h.tone % 6] : COOL[h.tone % 4]
+  const tone = paint ?? (deco ? WARM[h.tone % 6] : COOL[h.tone % 4])
   const [x1, x2, z1, z2] = [h.x - h.w / 2, h.x + h.w / 2, h.z - h.d / 2, h.z + h.d / 2]
   walls(b, deco ? 'faceA' : h.tone % 5 < 3 ? 'faceC' : 'faceB', h.x, h.z, h.w, h.d, 0.4, top, tone, r)
   b.on('plaster')
@@ -190,6 +190,41 @@ export function city(s: Site, { paving, keep, tall, core }: Town) {
       const size = () => Math.min(34, q * 2) - 2.4 - r() * 3
       for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) if (r() < (pitch < 60 ? 0.86 : 0.5)) build(x + u * q, z + v * q, size(), size())
     }
+}
+
+const PAINT = ['#f3d9b0', '#e79f78', '#f6ecd8', '#d9856a', '#c4d8d2', '#eec27a', '#f1e4cf', '#b9cbdc', '#e8b59a', '#dcd3c4']
+/** A neighbourhood that grew by itself: small painted houses packed up the hills outside the lap, and blocks of flats along the ridge. */
+export function barrio(s: Site) {
+  const { r, land, t, b } = s
+  const far = land.half * 0.96
+  const plots: [number, number, number][] = []
+  const stand = (x: number, z: number, w: number, d: number, h: number, kind: House['kind'], paint: string) => {
+    const ys = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => land.at(x + (u * w) / 2, z + (v * d) / 2))
+    const [low, high] = [Math.min(...ys), Math.max(...ys)]
+    if (high - low > 7) return
+    block(b, { x, z, w, d, h: h + high - low, kind, tone: Math.floor(r() * 30) }, low - 0.4, false, r, paint)
+    plots.push([x, z, Math.min(w, d) * 0.5])
+  }
+  // flats first, so the houses leave room for them
+  for (let k = 0; k < 130; k++) {
+    const a = r() * Math.PI * 2
+    const d = t.size * (0.86 + r() * 0.6)
+    const [x, z] = [Math.cos(a) * d, Math.sin(a) * d]
+    // in a few groups, not evenly all round
+    if (Math.max(Math.abs(x), Math.abs(z)) > far || Math.sin(a * 3 + 1) < 0.1 || land.within(x, z) || !room(s, x, z, 90) || plots.some((q) => Math.hypot(q[0] - x, q[1] - z) < 21)) continue
+    stand(x, z, 12 + r() * 6, 12 + r() * 6, 30 + r() * 34, r() < 0.6 ? 'tower' : 'deco', PAINT[Math.floor(r() * PAINT.length)])
+  }
+  const towers = plots.slice()
+  const step = 13.5
+  for (let i = 0, x = -far; x < far; x += step, i++)
+    for (let j = 0, z = -far; z < far; z += step, j++) {
+      // a lane every few houses
+      if (i % 5 === 0 || j % 7 === 0) continue
+      const [hx, hz] = [x + (r() - 0.5) * 4, z + (r() - 0.5) * 4]
+      if (r() < 0.12 || land.past(hx, hz) < 40 || land.within(hx, hz) || !room(s, hx, hz, 7) || towers.some((q) => Math.hypot(q[0] - hx, q[1] - hz) < 15)) continue
+      stand(hx, hz, 8 + r() * 4.4, 8 + r() * 4.4, 3.2 * (1 + Math.floor(r() ** 1.5 * 3)), 'deco', PAINT[Math.floor(r() * PAINT.length)])
+    }
+  s.taken.push(...plots)
 }
 
 /** Every few metres along the streets that are close enough to notice, on both kerbs. */
