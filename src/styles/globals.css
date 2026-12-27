@@ -103,8 +103,7 @@ body a:not([class*="btn"]):not([class*="button"]):not([class*="nav"]):not([class
   .fixed,
   [role="button"],
   .CommandPalette,
-  .EasterEggs,
-  .CursorPet {
+  .EasterEggs {
     display: none !important;
   }
 

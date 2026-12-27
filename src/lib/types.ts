@@ -10,30 +10,3 @@ export interface Project {
   /** Shown on the card, e.g. "Live", "In progress", "Discontinued". */
   status?: string
 }
-
-export interface Service {
-  id: string
-  title: string
-  description: string
-}
-
-export interface BlogPost {
-  id: string
-  title: string
-  excerpt: string
-  date: string
-  author: string
-  image: string
-  link: string
-}
-
-export interface Reading {
-  id: string
-  title: string
-  author: string
-  source: string
-  insight: string
-  category: 'research' | 'article' | 'paper'
-  date: string
-  link: string
-}
