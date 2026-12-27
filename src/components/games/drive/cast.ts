@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { Shade } from '../shared/kit'
 import { painted, spot } from '../shared/look'
 import { clamp } from '../shared/rand'
@@ -139,6 +140,10 @@ export class Cast {
   private words = new Map<string, THREE.Texture>()
   private frustum = new THREE.Frustum()
   private frame = 0
+  /** How hard it is raining, which decides who has an umbrella up. */
+  wet = 0
+  private umbrellas!: THREE.InstancedMesh
+  private brollies = 0
   private count = { boxes: 0, feet: 0, under: 0, glow: 0, backs: 0 }
   private n = new Map<THREE.InstancedMesh, number>()
 
@@ -152,11 +157,20 @@ export class Cast {
     for (const [k, d] of Object.entries(DRESS)) this.near.set(+k, people(human(d), 48))
     this.near.set(DOG, people(beast('dog', '#b98a58', '#8a6238'), 16))
     this.near.set(-1, people(beast('cow', '#e8e0d2', '#8d6a4c'), 6))
-    this.far = [people(distant(false), 130), people(distant(true), 90)]
-    this.shadows = people(distant(false), 150, true)
+    this.far = [people(distant(false), 230), people(distant(true), 170)]
+    this.shadows = people(distant(false), 260, true)
     this.pigeons = people(pigeon(), life.flock.birds.length)
     this.ball = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), new THREE.MeshStandardMaterial({ color: '#b3201a', roughness: 0.5 }))
     scene.add(this.ball)
+    const canopy = new THREE.ConeGeometry(0.62, 0.3, 8, 1, true).translate(0, 2.02, 0)
+    const stick = new THREE.CylinderGeometry(0.014, 0.014, 0.85, 5).translate(0, 1.6, 0)
+    this.umbrellas = new THREE.InstancedMesh(mergeGeometries([canopy, stick]), new THREE.MeshStandardMaterial({ roughness: 0.55, side: THREE.DoubleSide }), 260)
+    const hues = ['#20232b', '#20232b', '#c4332b', '#2c5c8f', '#2f7a68', '#e0932f', '#20232b', '#8a3a72']
+    const hue = new THREE.Color()
+    for (let i = 0; i < 260; i++) this.umbrellas.setColorAt(i, hue.set(hues[(i * 5) % hues.length]))
+    this.umbrellas.frustumCulled = false
+    this.umbrellas.count = 0
+    scene.add(this.umbrellas)
 
     // lamps keep their own colour whatever the car is painted
     const paint = painted((s) => {
@@ -253,6 +267,7 @@ export class Cast {
     const eye = camera.position
     this.count = { boxes: 0, feet: 0, under: 0, glow: 0, backs: 0 }
     this.n.clear()
+    this.brollies = 0
 
     for (const p of this.crowd.people) {
       if (p.mode === 'away') continue
@@ -298,6 +313,8 @@ export class Cast {
     this.boxes.count = count.boxes
     this.boxes.instanceMatrix.needsUpdate = true
     this.boxes.instanceColor!.needsUpdate = true
+    this.umbrellas.count = this.brollies
+    this.umbrellas.instanceMatrix.needsUpdate = true
     this.backs.count = count.backs
     this.backs.instanceMatrix.needsUpdate = true
     this.feet.mesh.count = count.feet
@@ -353,6 +370,12 @@ export class Cast {
     const she = p.body === AUNTY || p.body === WOMAN || p.body === GIRL
     if (d < NEAR || legs || p.body === BALLOONS) this.near.get(p.body)!.put(m4, l.pose, l.tones)
     else this.far[she ? 1 : 0].put(m4, l.pose, l.tones)
+    // most people carry one in July
+    if (this.wet > 0.35 && !legs && !high && d < 100 && this.brollies < 260 && p.act !== 'jump' && (Math.round(p.phase * 10) % 4)) {
+      const open = Math.min(1, (this.wet - 0.35) * 3) * p.size
+      set(m4, x, y, z, 0, -a, 0, open)
+      this.umbrellas.setMatrixAt(this.brollies++, m4)
+    }
     if (d < 90) this.shadow(l, x, z, dt, fresh, legs ? (p.body === DOG ? HOUND : COW) : null, a)
     if (d < 70 && !high && this.count.feet < 200) this.feet.set(this.count.feet++, x, p.y + 0.025, z, legs ? -a : 0, p.body < 0 ? 2.6 : legs ? 1 : 0.85, p.body < 0 ? 1.2 : legs ? 0.5 : 0.75)
   }

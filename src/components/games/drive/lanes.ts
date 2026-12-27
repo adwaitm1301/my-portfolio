@@ -83,9 +83,9 @@ for (let k = 0; k < C.STREETS.length; k++) {
   const z = C.STREETS[k]
   if (k + 1 < C.STREETS.length) {
     const [a, b] = [z + STOP, C.STREETS[k + 1] - STOP]
-    for (let i = 0; i < 4; i++) both(line((t) => ({ x: i ? C.AVENUES[i - 1] : C.marine(a + (b - a) * t), z: a + (b - a) * t }), b - a), C.HALF_A, name(i, k), name(i, k + 1))
+    for (let i = 0; i <= C.AVENUES.length; i++) both(line((t) => ({ x: i ? C.AVENUES[i - 1] : C.marine(a + (b - a) * t), z: a + (b - a) * t }), b - a), C.HALF_A, name(i, k), name(i, k + 1))
   }
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < C.AVENUES.length; i++) {
     const [a, b] = [spot(i, k).x + STOP + (i ? 0 : 1.2), spot(i + 1, k).x - STOP]
     both(line((t) => ({ x: a + (b - a) * t, z }), b - a), C.HALF_S, name(i, k), name(i + 1, k))
   }

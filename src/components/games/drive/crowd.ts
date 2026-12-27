@@ -90,7 +90,7 @@ export class Crowd {
   /** Anyone with a script of their own gets their turn here. */
   readonly scripts: ((dt: number) => void)[] = []
 
-  constructor(private traffic: Traffic, private cab: Body, many = 172) {
+  constructor(private traffic: Traffic, private cab: Body, many = 200) {
     this.furnish()
     for (let i = 0; i < many; i++) {
       const p = this.person(MIX[Math.floor(this.r() * MIX.length)])

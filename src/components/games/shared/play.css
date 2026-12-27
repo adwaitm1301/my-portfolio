@@ -80,11 +80,28 @@
   font-weight: 500;
   line-height: 1.45;
 }
+/* the cab's music: YouTube's player, behind everything */
+.c-tunes {
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  width: 200px;
+  height: 200px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
 .p-intro small {
   display: block;
   margin-top: 16px;
   font-size: 15px;
   font-weight: 500;
+}
+.play .p-intro small a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .p-btn {
   padding: 14px 24px;
@@ -451,6 +468,21 @@
   .c-says {
     bottom: 162px;
     font-size: 16px;
+  }
+}
+
+/* the buttons share one row on a phone: music and rain shrink to their signs */
+@media (max-width: 759px) {
+  .play .c-side {
+    gap: 6px;
+  }
+  .play .c-side button {
+    padding: 8px 9px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .c-station {
+    display: none;
   }
 }
 

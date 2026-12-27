@@ -22,11 +22,14 @@ export interface House extends Box {
 
 export const NORTH = -250
 export const SOUTH = 224
-export const EAST = 220
+export const EAST = 346
 export const coast = (z: number) => -10 + 46 * Math.sin(Math.PI * clamp((z + 80) / 270, 0, 1)) ** 2
 export const marine = (z: number) => coast(z) + 13
 
-export const AVENUES = [95, 150, 205]
+export const AVENUES = [95, 150, 205, 270]
+const LAST = AVENUES[AVENUES.length - 1]
+/** The station east of the last avenue: the railing along the road, and the two lines. */
+export const STATION_YARD = { FENCE: LAST + 22, TRACKS: [LAST + 37.5, LAST + 45] }
 export const STREETS = [-235, -180, -125, -70, -15, 40, 95, 150, 205]
 export const HALF_A = 7
 export const HALF_S = 6
@@ -82,7 +85,7 @@ export function nearestRoad(x: number, z: number) {
     if (d < best.d) best = { x: a, z: pz, d }
   }
   for (const s of STREETS) {
-    const px = clamp(x, marine(s), 205)
+    const px = clamp(x, marine(s), LAST)
     const d = Math.hypot(px - x, s - z)
     if (d < best.d) best = { x: px, z: s, d }
   }
@@ -95,6 +98,31 @@ export const GATE = { x: 178, z: 178 }
 export const YARD = { x1: 160, x2: 195, z1: -115, z2: -80, gap: 186 }
 export const TERMINUS = { x: 178, z: -207 }
 export const MAIDAN = { x1: 60, x2: 85, z1: 50, z2: 86 }
+
+/* ---------- the sights ---------- */
+
+export const PALACE: Box = { x: 238, z: 178, w: 36, d: 34, h: 17 }
+export const CLOCKTOWER = { x: 110.5, z: 67 }
+export const STADIUM = { x: 238, z: -42 }
+export const ISLET = { x: -72, z: 132 }
+export const PANDAL = { x: 170, z: 192 }
+/** Named as you come near them, and on the map. */
+export const LANDMARKS = [
+  { name: 'Gateway of India', x: 178, z: 178, near: 34 },
+  { name: 'Taj Mahal Palace', x: 238, z: 178, near: 34 },
+  { name: 'Chhatrapati Shivaji Terminus', x: 178, z: -200, near: 34 },
+  { name: 'Rajabai Clock Tower', x: 110, z: 67, near: 30 },
+  { name: 'Wankhede Stadium', x: 238, z: -42, near: 38 },
+  { name: 'Haji Ali', x: -6, z: 132, near: 26 },
+  { name: 'Ganpati pandal', x: 160, z: 192, near: 20 },
+  { name: 'Kinara Road station', x: 282, z: 40, near: 30 },
+]
+/** Ground the ordinary buildings leave free. */
+const KEEP = [
+  [104, 118, 56, 80],
+  [212, 264, -70, -15],
+  [212, 264, 150, 205],
+]
 
 /** Buildings stand on whatever is left between the roads. */
 export const HOUSES: House[] = (() => {
@@ -112,6 +140,9 @@ export const HOUSES: House[] = (() => {
         [105, 115.5, 1],
         [129.5, 140, 1],
         [160, 195, 2],
+        [215, 260, 3],
+        // the chawls behind the far platform
+        [LAST + 61, LAST + 73, 4],
       ]
       for (const [a, b, which] of strips) {
         const n = Math.max(1, Math.round((b - a) / 13))
@@ -121,6 +152,7 @@ export const HOUSES: House[] = (() => {
           const x = a + (i + 0.5) * wide
           const z = (z1 + z2) / 2
           if (x > MAIDAN.x1 - 14 && x < 86 && z > 46 && z < 90) continue
+          if (KEEP.some(([x1, x2, z1, z2]) => x > x1 && x < x2 && z > z1 && z < z2)) continue
           if (which === 2 && ((z > 150 && z < 205) || (z > -125 && z < -70) || z < -180)) continue
           const kind = which === 0 && i === 0 ? 'deco' : r() < (z < 0 ? 0.38 : 0.16) ? 'tower' : 'block'
           const h = kind === 'deco' ? 13 + Math.floor(r() * 3) * 3.2 : kind === 'tower' ? 34 + r() * 34 : 11 + Math.floor(r() * 5) * 3.2
@@ -164,6 +196,12 @@ export const SOLID: Box[] = [
   BARRIER,
   ...GATE_LEGS,
   STATION,
+  PALACE,
+  { x: PANDAL.x + 0.4, z: PANDAL.z, w: 5.4, d: 7.8, h: 6.4 },
+  { x: CLOCKTOWER.x, z: CLOCKTOWER.z, w: 9.4, d: 9.4, h: 40 },
+  { x: STADIUM.x, z: STADIUM.z, w: 39, d: 39, h: 9 },
+  // nobody drives onto the line
+  { x: STATION_YARD.FENCE, z: (NORTH + SOUTH) / 2, w: 0.5, d: SOUTH - NORTH, h: 1.2 },
 ]
 
 /* ---------- pavements and kerbs ---------- */
@@ -209,6 +247,7 @@ const COLUMNS: [(z: number) => number, (z: number) => number][] = [
   [townKerb, () => 95 - KERB_A],
   [() => 95 + KERB_A, () => 150 - KERB_A],
   [() => 150 + KERB_A, () => 205 - KERB_A],
+  [() => 205 + KERB_A, () => LAST - KERB_A],
 ]
 /** Every block between the roads. */
 export const PLOTS: P[][] = STREETS.slice(0, -1).flatMap((s, k) => {
@@ -223,7 +262,7 @@ const south = 205 + KERB_S
 export const RIMS: P[][] = [
   soften([{ x: coast(-235 + LIP) + 0.6, z: -235 + LIP }, ...along(seaKerb, -235 + LIP, -70 - LIP), { x: coast(-70 - LIP) + 0.6, z: -70 - LIP }], 3, false),
   soften([{ x: coast(-70 + LIP) + 0.6, z: -70 + LIP }, ...along(seaKerb, -70 + LIP, south), { x: 20, z: south }], 3, false),
-  soften([{ x: 20, z: south }, { x: 205 + KERB_A, z: south }, { x: 205 + KERB_A, z: -235 - KERB_S }, { x: 14, z: -235 - KERB_S }, { x: 6, z: -235 - LIP }, { x: coast(-242) + 0.6, z: -235 - LIP }], 4, false),
+  soften([{ x: 20, z: south }, { x: LAST + KERB_A, z: south }, { x: LAST + KERB_A, z: -235 - KERB_S }, { x: 14, z: -235 - KERB_S }, { x: 6, z: -235 - LIP }, { x: coast(-242) + 0.6, z: -235 - LIP }], 4, false),
 ]
 /** The promenade on either side of the bridge, then the rest of the way round. */
 export const PROMENADE: P[][] = [
@@ -260,6 +299,8 @@ export interface Stall extends P {
   kind: 'chai' | 'vada' | 'fruit' | 'coconut'
 }
 export const STALLS: Stall[] = [
+  // the station forecourt, where everybody eats on the way
+  ...[-62, -40, -20, 2, 66, 92, 118, 142].map((z, i): Stall => ({ x: LAST + 9, z, a: Math.PI, kind: (['chai', 'vada', 'fruit', 'coconut'] as const)[i % 4] })),
   ...range(-214, 196, 15)
     .filter((z, i) => i % 2 === 0 && !atMouth(z, 5) && STREETS.every((s) => Math.abs(s - z) > 11))
     .map((z, i): Stall => ({ x: seaKerb(z) - 1.35 * slant(z), z, a: Math.PI + lie(z), kind: (['coconut', 'chai', 'vada', 'fruit'] as const)[i % 4] })),
@@ -291,7 +332,7 @@ export const FURNITURE: Box[] = [
 
 export type Job =
   | { kind: 'collect'; at: P[]; then?: P }
-  | { kind: 'rush'; to: P; seconds: number }
+  | { kind: 'rush'; to: P; seconds: number; name: string; late: string }
   | { kind: 'riddle'; to: P }
   | { kind: 'follow'; seconds: number }
   | { kind: 'inside'; to: P }
@@ -334,7 +375,7 @@ export const FARES: Fare[] = [
     color: '#ffb040',
     says: 'My exam is about to start and I’m on the wrong side of town!',
     task: 'Get the student to the exam hall',
-    job: { kind: 'rush', to: { x: 178, z: -182.6 }, seconds: 26 },
+    job: { kind: 'rush', to: { x: 178, z: -182.6 }, seconds: 26, name: 'Exam hall', late: 'Too late, but there’s a resit. Off you go again.' },
   },
   {
     id: 6,
@@ -360,5 +401,13 @@ export const FARES: Fare[] = [
     says: 'See that cab ahead? Drive together and you both win. No ramming.',
     task: 'Stay close to the green cab',
     job: { kind: 'follow', seconds: 18 },
+  },
+  {
+    id: 8,
+    at: { x: 146.2, z: 122 },
+    color: '#e8a0c8',
+    says: 'Saab, forty tiffins and one train! Kinara Road station, jaldi!',
+    task: 'Get the dabbawala to the station',
+    job: { kind: 'rush', to: { x: 277, z: 40 }, seconds: 34, name: 'Kinara Road', late: 'That local has gone. Luckily there is one every four minutes.' },
   },
 ]

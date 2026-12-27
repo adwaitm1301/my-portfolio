@@ -2,6 +2,10 @@
 export class Sound {
   muted = false
   private ctx: AudioContext | null = null
+
+  get context() {
+    return this.ctx
+  }
   private noise: AudioBuffer | null = null
 
   /** Browsers only allow audio after a click, so this runs from the start button. */

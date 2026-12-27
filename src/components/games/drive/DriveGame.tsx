@@ -3,10 +3,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { stops } from '../shared/stops'
 import { Bar, Card, Pedals } from '../shared/Shell'
-import { AVENUES, coast, DRIVE, EAST, FARES, LINK, NORTH, SOUTH, STREETS, marine } from './city'
+import { AVENUES, coast, DRIVE, EAST, FARES, LINK, NORTH, SOUTH, STREETS, marine, STATION_YARD, LANDMARKS } from './city'
 import type { DriveScene, View } from './scene'
+import { Tunes, type Music } from './Tunes'
 
 const FINISH = 7
+const ALL = FARES.length
 const color = (id: number) => FARES.find((f) => f.id === id)?.color ?? '#ff6f4a'
 
 export default function DriveGame() {
@@ -17,12 +19,24 @@ export default function DriveGame() {
   const far = useRef<HTMLElement>(null)
   const speed = useRef<HTMLElement>(null)
   const clock = useRef<HTMLElement>(null)
+  const time = useRef<HTMLSpanElement>(null)
   const game = useRef<DriveScene | null>(null)
   const viewRef = useRef<View | null>(null)
   const [view, setView] = useState<View>({ phase: 'intro', done: [], fare: null, card: null, task: '' })
   const [line, setLine] = useState({ text: '', n: 0 })
   const [end, setEnd] = useState(false)
   const [muted, setMuted] = useState(false)
+  const [tunes, setTunes] = useState(false)
+  const [raining, setRaining] = useState(false)
+  const music = useRef<Music>(null)
+  const playing = useRef(false)
+  const say = (text: string) => setLine((l) => ({ text, n: l.n + 1 }))
+  const sing = (on: boolean) => {
+    playing.current = on
+    setTunes(on)
+    if (on) music.current?.play()
+    else music.current?.pause()
+  }
   const [state, setState] = useState<'loading' | 'ready' | 'broken'>('loading')
 
   useEffect(() => {
@@ -45,6 +59,11 @@ export default function DriveGame() {
               setView(v)
             },
             say: (text) => setLine((l) => ({ text, n: l.n + 1 })),
+            music: (what) => {
+              if (what === 'next') return music.current?.next()
+              sing(!playing.current)
+            },
+            weather: setRaining,
             frame: (f) => {
               if (arrow.current) {
                 arrow.current.toggleAttribute('data-off', f.angle === null)
@@ -54,6 +73,7 @@ export default function DriveGame() {
               put(far.current, f.angle === null ? '' : `${f.far} m`)
               put(speed.current, String(f.speed))
               put(clock.current, f.clock)
+              put(time.current, f.time)
               if (map.current) moveMap(map.current, base, f, viewRef.current)
             },
           },
@@ -86,25 +106,29 @@ export default function DriveGame() {
 
   return (
     <div className="play">
-      <canvas ref={canvas} aria-label="A small Mumbai at sunset, seen from behind a black and yellow taxi" />
+      <canvas ref={canvas} aria-label="A small Mumbai, seen from behind a black and yellow taxi" />
 
       {phase === 'intro' && (
         <div className="p-intro">
           <Bar here="/journey/drive" />
           <div>
-            <h1>Six fares before dark</h1>
+            <h1>Seven fares before dark</h1>
             <p>
-              Drive a black and yellow taxi around a small Mumbai. Every passenger is something I built, and each one wants a
-              different kind of ride.
+              Drive a black and yellow taxi around a small Mumbai. Six passengers are things I built, and each wants a different
+              kind of ride. The seventh has a train to catch.
             </p>
             {state === 'broken' ? (
               <p>This browser can’t run 3D graphics. Fool the AI works without it.</p>
             ) : (
-              <button type="button" className="p-btn" disabled={state === 'loading'} onClick={() => game.current?.start()}>
+              <button type="button" className="p-btn" disabled={state === 'loading'} onClick={() => {
+                  game.current?.start()
+                  sing(true)
+                }}
+              >
                 {state === 'loading' ? 'Opening the roads' : 'Start the meter'}
               </button>
             )}
-            <small>WASD or arrows to drive, Space to drift, H to honk, R if you get stuck.</small>
+            <small>WASD or arrows to drive, Space to drift, H to honk, M for music, N for the next song, R if you get stuck.</small>
           </div>
         </div>
       )}
@@ -119,13 +143,29 @@ export default function DriveGame() {
               </svg>
             </i>
             <p>
-              <b>{view.task || (left.length ? 'Find your next fare' : 'All six done')}</b>
+              <b>{view.task || (left.length ? 'Find your next fare' : 'All seven done')}</b>
               <span>
                 <span ref={label} /> <span ref={far} /> <strong ref={clock} />
               </span>
             </p>
           </div>
           <div className="c-side">
+            <button
+              type="button"
+              aria-pressed={tunes}
+              aria-label="Music"
+              onClick={() => sing(!tunes)}
+            >
+              ♪<span className="c-station"> {tunes ? 'Music on' : 'Music off'}</span>
+            </button>
+            {tunes && (
+              <button type="button" className="c-station" aria-label="Next song" onClick={() => music.current?.next()}>
+                ››
+              </button>
+            )}
+            <button type="button" aria-pressed={raining} aria-label="Monsoon rain" onClick={() => game.current?.monsoon()}>
+              ☂<span className="c-station"> Rain</span>
+            </button>
             {view.fare ? (
               <button type="button" onClick={() => game.current?.read(view.fare!)}>
                 Skip the ride
@@ -144,11 +184,14 @@ export default function DriveGame() {
                 </button>
               )
             )}
+            <button type="button" title="Move the clock on" onClick={() => game.current?.skipTime()}>
+              <span ref={time} /> ▸▸
+            </button>
             <button
               type="button"
               aria-pressed={muted}
               onClick={() => {
-                if (game.current) game.current.sound.muted = !muted
+                game.current?.mute(!muted)
                 setMuted(!muted)
               }}
             >
@@ -163,9 +206,19 @@ export default function DriveGame() {
         </>
       )}
 
+      <Tunes
+        ref={music}
+        muted={muted}
+        onSong={(title) => say(`♪ ${title}`)}
+        onFail={() => {
+          sing(false)
+          say('The music couldn’t start. Your browser may be blocking YouTube.')
+        }}
+      />
+
       {phase !== 'intro' && (
-        <div className="c-fares" role="group" aria-label={`${done.length} of 6 fares done`}>
-          <span>{done.length} of 6</span>
+        <div className="c-fares" role="group" aria-label={`${done.length} of ${ALL} fares done`}>
+          <span>{done.length} of {ALL}</span>
           {FARES.map((f) => (
             <button
               key={f.id}
@@ -191,7 +244,7 @@ export default function DriveGame() {
       </p>
 
       {card && (
-        <Card key={card.name} color={end ? '#ff6f4a' : color(view.card!)} over={end ? 'Six out of six' : 'Fare paid'} title={end ? 'Last stop' : card.title}>
+        <Card key={card.name} color={end ? '#ff6f4a' : color(view.card!)} over={end ? 'Seven out of seven' : 'Fare paid'} title={end ? 'Last stop' : card.title}>
           <p>
             {end
               ? 'That’s everything I’ve built so far. I graduate in 2029, and I’m looking for research-focused ML internships.'
@@ -241,10 +294,22 @@ function drawMap() {
     for (const k of p) g.lineTo(...at(k.x, k.z))
     g.stroke()
   }
-  for (const z of STREETS) line([{ x: marine(z), z }, { x: 205, z }], 12)
+  for (const z of STREETS) line([{ x: marine(z), z }, { x: AVENUES[AVENUES.length - 1], z }], 12)
   for (const x of AVENUES) line([{ x, z: -241 }, { x, z: 211 }], 14)
   line(DRIVE, 14)
   line(LINK, 14)
+  // the station: two platforms and the lines between them
+  const { FENCE, TRACKS } = STATION_YARD
+  g.fillStyle = '#e9dcc4'
+  g.fillRect(...at(FENCE, -30), (TRACKS[1] - FENCE + 12) * SCALE, 140 * SCALE)
+  g.strokeStyle = '#7a4a36'
+  for (const x of TRACKS) line([{ x, z: NORTH }, { x, z: SOUTH }], 3)
+  g.fillStyle = '#16131c'
+  for (const l of LANDMARKS) {
+    g.beginPath()
+    g.arc(...at(l.x, l.z), 9, 0, 7)
+    g.fill()
+  }
   return cv
 }
 

@@ -355,6 +355,15 @@ export function distant(she: boolean) {
 
 const WIDE = 7
 
+const slopes = new WeakMap<THREE.Vector3, { value: THREE.Vector2 }>()
+/** Which way shadows fall for this sun. Call again after moving it. */
+export function slope(sun: THREE.Vector3) {
+  let s = slopes.get(sun)
+  if (!s) slopes.set(sun, (s = { value: new THREE.Vector2() }))
+  s.value.set(-sun.x / sun.y, -sun.z / sun.y)
+  return s
+}
+
 /** Whatever it is put on goes flat on the ground, pointing away from the sun. Drawn once per pixel, however much overlaps. */
 export function cast(sun: THREE.Vector3, haze: number, bend = '', acts: THREE.Texture | null = null) {
   return new THREE.ShaderMaterial({
@@ -365,7 +374,7 @@ export function cast(sun: THREE.Vector3, haze: number, bend = '', acts: THREE.Te
     stencilRef: 1,
     stencilFunc: THREE.NotEqualStencilFunc,
     stencilZPass: THREE.ReplaceStencilOp,
-    uniforms: { acts: { value: acts }, slope: { value: new THREE.Vector2(-sun.x / sun.y, -sun.z / sun.y) } },
+    uniforms: { acts: { value: acts }, slope: slope(sun) },
     vertexShader: /* glsl */ `
       ${bend}
       uniform vec2 slope; varying float dark;

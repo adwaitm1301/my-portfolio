@@ -61,4 +61,13 @@ export const stops: Stop[] = [
       { label: 'GitHub', href: 'https://github.com/adwaitm1301' },
     ],
   },
+  {
+    name: 'Kinara Road',
+    title: 'Caught the local',
+    body: 'Lunch will be on time. About your driver: I’m Adwait, I study computer science at BITS Pilani in the class of 2029, and I’m looking for research-focused ML internships.',
+    links: [
+      { label: 'Email me', href: 'mailto:adwait.m.1301@gmail.com' },
+      { label: 'GitHub', href: 'https://github.com/adwaitm1301' },
+    ],
+  },
 ]

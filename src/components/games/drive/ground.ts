@@ -127,7 +127,8 @@ const SIDE_S = 8.5
 const PROM = 2.6
 /** Corners by column, street and side. Columns: the seafront, the town side of Marine Drive, then both sides of each avenue. */
 const corner: Node[][] = []
-for (let c = 0; c < 8; c++) {
+const COLS = 2 + C.AVENUES.length * 2
+for (let c = 0; c < COLS; c++) {
   corner.push([])
   for (const s of C.STREETS)
     for (const o of [-1, 1]) {
@@ -137,29 +138,29 @@ for (let c = 0; c < 8; c++) {
     }
 }
 const N = C.STREETS.length
-for (let c = 0; c < 8; c++)
+for (let c = 0; c < COLS; c++)
   for (let k = 0; k < N; k++) {
     const [up, down] = [corner[c][k * 2], corner[c][k * 2 + 1]]
     // over the street, or straight on where no street comes in
     const mouth = c === 0 && C.MOUTHS.includes(C.STREETS[k])
     if (mouth) join(up, down, SIDE_S - C.LINK_HALF - 0.75)
-    else if (c === 0 || c === 7) join(up, down)
+    else if (c === 0 || c === COLS - 1) join(up, down)
     else join(up, down, SIDE_S - C.KERB_S - 0.55)
     if (k + 1 === N) continue
     const next = corner[c][k * 2 + 2]
     // no way through past the yard
     if (k === 2 && (c === 5 || c === 6)) continue
     const curve = c === 0 ? (t: number) => { const z = down.z + (next.z - down.z) * t; return { x: C.coast(z) + PROM, z } } : c === 1 ? (t: number) => { const z = down.z + (next.z - down.z) * t; return { x: C.townKerb(z) + 2.3, z } } : straight(down, next)
-    walk(down, next, curve, c === 0 ? 1.1 : c === 1 ? 0.9 : c === 7 ? 1 : 0.55)
+    walk(down, next, curve, c === 0 ? 1.1 : c === 1 ? 0.9 : c === COLS - 1 ? 1 : 0.55)
   }
 for (let j = 0; j < N * 2; j++) {
   const edge = j === 0 || j === N * 2 - 1
   // over Marine Drive and the avenues
-  for (const c of [0, 2, 4, 6]) {
+  for (let c = 0; c < COLS; c += 2) {
     const [a, b] = [corner[c][j], corner[c + 1][j]]
     if (edge) walk(a, b, straight(a, b), 0.8)
     else if (c === 0) join(a, b, C.seaKerb(a.z) - a.x - 0.55)
     else join(a, b, SIDE_A - C.KERB_A - 0.55)
   }
-  for (const c of [1, 3, 5]) walk(corner[c][j], corner[c + 1][j], straight(corner[c][j], corner[c + 1][j]), 0.8)
+  for (let c = 1; c < COLS - 1; c += 2) walk(corner[c][j], corner[c + 1][j], straight(corner[c][j], corner[c + 1][j]), 0.8)
 }

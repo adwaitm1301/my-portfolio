@@ -53,7 +53,7 @@ export interface Heaven {
 }
 
 /** The sky is worked out once, then kept as a picture for the view, the lighting and every reflection. */
-export function heaven(renderer: THREE.WebGLRenderer, hour: Hour): Heaven {
+export function heaven(renderer: THREE.WebGLRenderer, hour: Hour, size = 1024): Heaven {
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
@@ -70,7 +70,7 @@ export function heaven(renderer: THREE.WebGLRenderer, hour: Hour): Heaven {
     new THREE.CubeCamera(0.1, 50, rt).update(renderer, scene)
     return rt
   }
-  const view = shoot(1024)
+  const view = shoot(size)
   mat.uniforms.disc.value = 0
   const soft = shoot(128)
   const pm = new THREE.PMREMGenerator(renderer)
@@ -89,18 +89,22 @@ export function heaven(renderer: THREE.WebGLRenderer, hour: Hour): Heaven {
   }
 }
 
+/** How bright painted lamps and lit windows are, for everything at once. */
+export const GLOW = { value: 1 }
+
 /** Vertex paint where every corner also says how rough, how metallic and how bright it is. `more` can add to the shader. */
 export function painted(more?: (s: THREE.WebGLProgramParametersWithUniforms) => void) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true })
   m.onBeforeCompile = (s) => {
+    s.uniforms.glowK = GLOW
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 surf; varying vec3 vSurf;')
       .replace('#include <color_vertex>', '#include <color_vertex>\nvSurf = surf;\n#ifdef USE_INSTANCING_COLOR\nif (surf.z < -.5) vColor.rgb = color.rgb;\n#endif')
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vSurf;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vSurf; uniform float glowK;')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vSurf.x;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vSurf.y;')
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * max(vSurf.z, 0.);')
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * max(vSurf.z, 0.) * glowK;')
     more?.(s)
   }
   m.customProgramCacheKey = () => (more ? `painted${more}` : 'painted')
@@ -211,10 +215,10 @@ export class Look {
 /** Open water: ripples, the real sky mirrored in them, and the sun's path. */
 export function sea(normal: THREE.Texture, sky: THREE.CubeTexture, density: number, hour: Hour) {
   const mat = new THREE.ShaderMaterial({
-    uniforms: { map: { value: normal }, cube: { value: sky }, sun: { value: hour.sun }, t: { value: 0 }, day: { value: hour.day }, haze: { value: hour.haze }, density: { value: density } },
+    uniforms: { map: { value: normal }, cube: { value: sky }, sun: { value: hour.sun }, t: { value: 0 }, cube2: { value: sky }, k: { value: 0 }, dim: { value: 0 }, day: { value: hour.day }, haze: { value: hour.haze }, density: { value: density } },
     vertexShader: 'varying vec3 w; void main(){ vec4 p = modelMatrix * vec4(position,1.); w = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
     fragmentShader: /* glsl */ `
-      uniform sampler2D map; uniform samplerCube cube; uniform vec3 sun, haze; uniform float t, density, day; varying vec3 w;
+      uniform sampler2D map; uniform samplerCube cube, cube2; uniform vec3 sun, haze; uniform float t, density, day, k, dim; varying vec3 w;
       vec2 rip(vec2 p){ return texture2D(map, p).xy * 2. - 1.; }
       void main(){
         vec3 v = cameraPosition - w; float far = length(v); v /= far;
@@ -224,8 +228,9 @@ export function sea(normal: THREE.Texture, sky: THREE.CubeTexture, density: numb
         vec3 r = reflect(-v, N); r.y = abs(r.y) + .015;
         float f = .02 + .98 * pow(1. - max(dot(N, v), 0.), 5.);
         vec3 deep = mix(vec3(.020,.052,.066), vec3(.012,.10,.16), day) + vec3(.05,.045,.03) * max(n.x, 0.);
-        vec3 c = mix(deep, min(textureCube(cube, r).rgb, vec3(3.)), f);
-        c += vec3(9.,5.2,2.4) * pow(max(dot(normalize(r), sun), 0.), 260.) * (.25 + f);
+        deep *= 1. - .7 * dim;
+        vec3 c = mix(deep, min(mix(textureCube(cube, r).rgb, textureCube(cube2, r).rgb, k), vec3(3.)), f);
+        c += vec3(9.,5.2,2.4) * pow(max(dot(normalize(r), sun), 0.), 260.) * (.25 + f) * (1. - .93 * dim);
         c = mix(haze, c, exp(-density*density*far*far*.55));
         gl_FragColor = vec4(c, 1.);
         #include <tonemapping_fragment>
