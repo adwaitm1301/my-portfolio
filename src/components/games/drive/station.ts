@@ -6,17 +6,21 @@ import * as C from './city'
 import { AUNTY, CALLER, GIRL, LAD, MAN, STUDENT, TIFFIN, UNCLE, WOMAN, type Crowd, type Person } from './crowd'
 import type { Act } from './acts'
 import { HOOPS, SHAPES, WHEELS } from './fleet'
+import { ABOARD, COACH, LOCALS, TIME, type Service } from './network'
 import { DOORS } from './trains'
+
+/** Which of the network's trains uses each platform. The one to Panvel runs without stopping and never comes back the same way. */
+const RUNS: (Service | null)[] = [LOCALS[0], LOCALS[1], null, LOCALS[2]]
 
 /* Chhatrapati Shivaji Maharaj Terminus: the domed front on the road, four platforms under arches. */
 
 const { FENCE, TRACKS } = C.STATION_YARD
 /** Where each platform's edge is, and which way its train runs. */
 const PLATFORMS = [
-  { back: FENCE + 1.6, edge: TRACKS[0] - 1.9, track: TRACKS[0], way: 1, to: 'Kalyan', local: 'कल्याण', folk: 85 },
+  { back: FENCE + 1.6, edge: TRACKS[0] - 1.9, track: TRACKS[0], way: 1, to: 'Thane', local: 'ठाणे', folk: 85 },
   { back: (TRACKS[1] + TRACKS[2]) / 2, edge: TRACKS[1] + 1.9, track: TRACKS[1], way: -1, to: 'Thane', local: 'ठाणे', folk: 40 },
   { back: (TRACKS[1] + TRACKS[2]) / 2, edge: TRACKS[2] - 1.9, track: TRACKS[2], way: 1, to: 'Panvel', local: 'पनवेल', folk: 40 },
-  { back: TRACKS[3] + 12, edge: TRACKS[3] + 1.9, track: TRACKS[3], way: -1, to: 'Karjat', local: 'कर्जत', folk: 35 },
+  { back: TRACKS[3] + 12, edge: TRACKS[3] + 1.9, track: TRACKS[3], way: -1, to: 'Bhayandar', local: 'भाईंदर', folk: 35 },
 ]
 export const BOUND = PLATFORMS.map((p) => p.to)
 const PAIRS = [[TRACKS[0], TRACKS[1]], [TRACKS[2], TRACKS[3]]]
@@ -24,11 +28,14 @@ const END = TRACKS[TRACKS.length - 1]
 /** The stretch of platform with a roof, where trains stop. */
 const [HEAD, TAIL] = [-24, 100]
 const MIDDLE = (HEAD + TAIL) / 2
-const COACH = 13.9
 const COACHES = 8
 /** Every door along a standing train. */
 const GAPS = Array.from({ length: COACHES }, (_, k) => DOORS.map((d) => MIDDLE + (k - (COACHES - 1) / 2) * COACH + d)).flat()
 const BRIDGE_Z = 62
+/** The end of the line, a few metres past where a train stops. */
+const BUFFER = 97
+/** The middle of a train that is wholly inside the hill, and how fast it comes out. */
+const [HIDDEN, FAST] = [-1014, 27]
 
 /** Black lettering on yellow, in Marathi and English, as on the real boards. */
 export function board(font: string, lines: string[], w: number, h: number, paper = '#f4c21b', ink = '#14120c') {
@@ -58,25 +65,35 @@ export function board(font: string, lines: string[], w: number, h: number, paper
 }
 
 /** Everything about the station that never moves. */
-export function buildStation(b: Blocks, scene: THREE.Scene, font: string) {
-  const long = C.SOUTH - C.NORTH
-  const mid = (C.SOUTH + C.NORTH) / 2
+export function buildStation(b: Blocks, t: Blocks, scene: THREE.Scene, font: string) {
+  const { HEAD: START, FOOT } = C.STATION_YARD
+  const [long, mid] = [FOOT - START, (FOOT + START) / 2]
+  // the rails meet the ones from the suburbs over the creek
+  const [run, half] = [BUFFER + 262, (BUFFER - 262) / 2]
   const steel = '#3d5a6c'
   const stone = '#ded3c2'
 
-  // ballast, sleepers and rails, running off into the haze at both ends
-  for (const [a, c] of PAIRS) b.on('plaster').box((a + c) / 2, 0, mid, c - a + 3.8, 0.09, 900, '#6f645b')
-  b.on('paint').finish(0.9)
-  for (const x of TRACKS) for (let z = -300; z < 300; z += 0.85) b.box(x, 0.09, z, 2.4, 0.05, 0.24, '#4a3b30')
-  b.finish(0.3, 0.85)
-  for (const x of TRACKS) for (const o of [-0.8, 0.8]) b.box(x + o, 0.14, mid, 0.08, 0.13, 900, '#9b8d84')
+  // ballast, sleepers and rails, in from the north and up to the buffers
+  for (const [a, c] of PAIRS) b.on('plaster').box((a + c) / 2, 0, (BUFFER + C.NORTH) / 2, c - a + 3.8, 0.12, BUFFER - C.NORTH, '#6f645b')
+  t.on('paint').finish(0.9)
+  for (const x of TRACKS) for (let z = C.NORTH; z < BUFFER; z += 0.85) t.box(x, 0.1, z, 2.4, 0.05, 0.24, '#4a3b30')
+  b.on('paint').finish(0.3, 0.85)
+  for (const x of TRACKS) for (const o of [-0.8, 0.8]) b.box(x + o, 0.14, half, 0.08, 0.13, run, '#9b8d84')
+  for (const x of TRACKS) {
+    b.finish(0.5, 0.3).box(x, 0.1, BUFFER + 0.5, 2.7, 1.3, 0.4, '#c0392b').finish(0.4, 0, 3).box(x, 1.4, BUFFER + 0.5, 0.3, 0.3, 0.3, '#ff3a24').finish(0.5, 0.3)
+    for (const o of [-0.95, 0, 0.95]) b.box(x + o, 0.5, BUFFER + 0.28, 0.4, 0.5, 0.06, '#f1ece0')
+    for (const o of [-0.8, 0.8]) b.box(x + o, 0.75, BUFFER, 0.36, 0.36, 0.7, '#33363d')
+  }
+  // where all four platforms meet
+  b.on('paving').quad([[FENCE + 1.6, 0.113, BUFFER + 1], [END + 12, 0.113, BUFFER + 1], [END + 12, 0.113, FOOT + 0.3], [FENCE + 1.6, 0.113, FOOT + 0.3]], '#d9cdbd')
+  b.on('plaster').box(FENCE + 29.2, 0, FOOT + 0.6, 57.6, 4.6, 0.8, '#b98a62').box(FENCE + 29.2, 4.6, FOOT + 0.6, 58, 0.3, 1.2, '#e6d3b3').box(FENCE + 29.2, 0.1, FOOT + 0.16, 57.4, 0.9, 0.1, '#e6d3b3')
 
   // platforms, with the yellow line everybody stands past
   for (const p of PLATFORMS) {
     const [a, c] = [Math.min(p.back, p.edge), Math.max(p.back, p.edge)]
-    b.on('paving').quad([[a, 0.11, C.NORTH + 2], [c, 0.11, C.NORTH + 2], [c, 0.11, C.SOUTH - 2], [a, 0.11, C.SOUTH - 2]], '#d9cdbd')
-    b.on('paint').finish(0.7).box(p.edge - p.way * 0.55, 0.1, mid, 0.18, 0.025, long - 4, '#f4c21b')
-    b.box(p.edge - p.way * 0.06, 0.02, mid, 0.14, 0.16, long - 4, '#e9e4da')
+    b.on('paving').quad([[a, 0.11, START], [c, 0.11, START], [c, 0.11, FOOT], [a, 0.11, FOOT]], '#d9cdbd')
+    b.on('paint').finish(0.7).box(p.edge - p.way * 0.55, 0.1, (START + BUFFER) / 2, 0.18, 0.025, BUFFER - START, '#f4c21b')
+    b.box(p.edge - p.way * 0.06, 0.02, (START + BUFFER) / 2, 0.14, 0.16, BUFFER - START, '#e9e4da')
   }
 
   // tin roofs on steel posts
@@ -94,7 +111,8 @@ export function buildStation(b: Blocks, scene: THREE.Scene, font: string) {
   const [left, right] = [TRACKS[0] - 6, END + 6]
   b.on('paint').finish(0.5, 0.55).box((left + right) / 2, 6.1, BRIDGE_Z, right - left, 0.25, 3, steel)
   for (const s of [-1, 1]) {
-    for (let x = left; x <= right; x += 1.55) b.box(x, 6.35, BRIDGE_Z + s * 1.45, 0.09, 1.25, 0.09, steel)
+    t.on('paint').finish(0.5, 0.55)
+    for (let x = left; x <= right; x += 1.55) t.box(x, 6.35, BRIDGE_Z + s * 1.45, 0.09, 1.25, 0.09, steel)
     b.box((left + right) / 2, 7.6, BRIDGE_Z + s * 1.45, right - left, 0.12, 0.12, steel)
   }
   b.box((left + right) / 2, 8.9, BRIDGE_Z, right - left + 1, 0.12, 3.6, '#7d8a86')
@@ -106,17 +124,17 @@ export function buildStation(b: Blocks, scene: THREE.Scene, font: string) {
 
   // overhead wires
   b.finish(0.45, 0.7)
-  for (let z = -240; z <= 240; z += 30) {
+  for (let z = -240; z <= 90; z += 30) {
     for (const [a, c] of PAIRS) {
       for (const x of [a - 2.4, c + 2.4]) b.box(x, 0, z, 0.18, 5.6, 0.18, '#5b5e66')
       b.box((a + c) / 2, 5.5, z, c - a + 4.8, 0.1, 0.1, '#5b5e66')
     }
   }
-  for (const x of TRACKS) b.box(x, 5.25, 0, 0.025, 0.025, 600, '#26272c')
+  for (const x of TRACKS) b.box(x, 5.25, half + 7, 0.025, 0.025, run - 14, '#26272c')
 
   // the railing along the road, broken by the station's front
-  b.finish(0.55, 0.5)
-  for (let z = C.NORTH + 1; z < C.SOUTH - 1; z += 1.1) if (z < -4 || z > 84) b.box(FENCE, 0, z, 0.06, 1.15, 0.06, '#2f4d3e')
+  t.on('paint').finish(0.55, 0.5)
+  for (let z = C.NORTH + 1; z < C.SOUTH - 1; z += 1.1) if (z < -4 || z > 84) t.box(FENCE, 0, z, 0.06, 1.15, 0.06, '#2f4d3e')
   for (const [a, c] of [[C.NORTH + 1, -4], [84, C.SOUTH - 1]]) b.box(FENCE, 1.1, (a + c) / 2, 0.1, 0.08, c - a, '#2f4d3e').box(FENCE, 0.55, (a + c) / 2, 0.06, 0.06, c - a, '#2f4d3e')
 
   // the front: two wings of carved stone, pointed arches, and the great dome over the way in
@@ -181,6 +199,7 @@ export function buildStation(b: Blocks, scene: THREE.Scene, font: string) {
 
   // platform furniture: snack stalls, benches, bins and the big clocks
   const [wood, red] = ['#8a5a36', '#c0392b']
+  b = t
   for (const f of C.PLATFORM) {
     if (f.kind === 'stall') {
       b.on('paint').finish(0.7).box(f.x, 0.1, f.z, 1.2, 1.05, 2.2, '#2f6f8f').box(f.x, 1.15, f.z, 1.4, 0.07, 2.4, '#c9ccd0')
@@ -237,7 +256,7 @@ interface Traveller {
 
 /** The trains and the people who use them. */
 export class Station {
-  private trains: { mesh: THREE.Group; z: number; v: number; stop: number; state: 'in' | 'halt' | 'out' | 'gone'; t: number; side: number }[] = []
+  private trains: { cars: THREE.LOD[]; run: Service | null; z: number; v: number; stop: number; state: 'in' | 'halt' | 'out' | 'gone'; t: number; side: number; told: boolean }[] = []
   /** The lit boards over each platform, saying where the next one goes and when. */
   private boards: { cv: HTMLCanvasElement; map: THREE.CanvasTexture; said: string }[] = []
   private folk: Traveller[] = []
@@ -245,12 +264,8 @@ export class Station {
   /** Metres to the closest train that is on the move or standing. */
   nearest(x: number, z: number) {
     let best = 999
-    for (const t of this.trains) {
-      if (t.state === 'gone') continue
-      const along = Math.max(0, Math.abs(t.mesh.position.z + (COACH * (COACHES - 1)) / 2 - z) - (COACH * COACHES) / 2)
-      // a standing train only hums
-      best = Math.min(best, Math.hypot(t.mesh.position.x - x, along) + (t.state === 'halt' ? 45 : 0))
-    }
+    // a standing train only hums
+    for (const t of this.trains) for (const { visible, position: p } of t.cars) if (visible) best = Math.min(best, Math.hypot(p.x - x, Math.max(0, Math.abs(p.z - z) - 7)) + (t.v < 0.5 ? 45 : 0))
     return best
   }
 
@@ -276,7 +291,7 @@ export class Station {
       this.boards.push({ cv, map, said: '' })
     })
     PLATFORMS.forEach((p, side) => {
-      const mesh = new THREE.Group()
+      const cars: THREE.LOD[] = []
       for (let k = 0; k < COACHES; k++) {
         // the full coach close up, the plain one further off
         const m = new THREE.LOD()
@@ -287,14 +302,13 @@ export class Station {
         })
         // the first cab faces the other way
         if (k === 0) m.rotation.y = Math.PI
-        m.position.z = (k - (COACHES - 1) / 2) * COACH
-        mesh.add(m)
+        m.position.set(p.track, 0.14, 0)
+        scene.add(m)
+        cars.push(m)
       }
-      mesh.position.set(p.track, 0.14, 0)
-      scene.add(mesh)
-      // the first is standing at the platform when you arrive, the second is on its way
-      const train = { mesh, z: MIDDLE, v: 0, stop: MIDDLE, state: 'halt' as const, t: 9, side }
-      this.trains.push(side ? { ...train, state: 'gone' as const, t: [0, 12, 5, 21][side], z: MIDDLE + 420 * -p.way } : train)
+      // the first is standing at the platform when you arrive, and two more are on their way
+      const train = { cars, run: RUNS[side], z: MIDDLE, v: FAST, stop: MIDDLE, state: 'in' as const, t: 9, side, told: false }
+      this.trains.push([{ ...train, state: 'halt' as const }, { ...train, z: -420 }, { ...train, state: 'gone' as const, t: 6 }, { ...train, z: -880 }][side])
     })
 
     const bodies = [MAN, MAN, WOMAN, STUDENT, AUNTY, UNCLE, TIFFIN, GIRL, LAD, CALLER]
@@ -330,19 +344,25 @@ export class Station {
     return { x: p.edge + p.way * 0.25, z: at }
   }
 
-  private move(dt: number) {
+  private move(dt: number, eye: C.P) {
     for (const t of this.trains) {
-      const p = PLATFORMS[t.side]
-      t.t -= dt
-      if (t.state === 'gone' && t.t < 0) {
-        t.z = t.stop - p.way * 420
-        t.v = 22
+      if (t.run) this.keepTime(t, t.run)
+      else t.t -= dt
+      if (t.run) {
+        // the timetable has it
+      } else if (t.state === 'gone' && t.t < 0) {
+        t.z = HIDDEN
+        t.v = FAST
         t.state = 'in'
-        this.arriving(t.side)
+        t.told = false
       } else if (t.state === 'in') {
-        const left = (t.stop - t.z) * p.way
-        t.v = Math.min(22, Math.sqrt(Math.max(0, 2 * 1.5 * left)) + 0.3)
-        t.z += p.way * Math.min(left, t.v * dt)
+        const left = t.stop - t.z
+        t.v = Math.min(FAST, Math.sqrt(Math.max(0, 2 * 1.4 * left)) + 0.3)
+        t.z += Math.min(left, t.v * dt)
+        if (left < 260 && !t.told) {
+          t.told = true
+          this.arriving(t.side)
+        }
         if (left < 0.05) {
           t.state = 'halt'
           t.v = 0
@@ -351,15 +371,45 @@ export class Station {
         }
       } else if (t.state === 'halt' && t.t < 0) t.state = 'out'
       else if (t.state === 'out') {
-        t.v = Math.min(22, t.v + 1.3 * dt)
-        t.z += p.way * t.v * dt
-        if ((t.z - t.stop) * p.way > 430) {
+        // out the way it came, with the driver at the other end
+        t.v = Math.min(FAST, t.v + 1.2 * dt)
+        t.z -= t.v * dt
+        if (t.z < HIDDEN) {
           t.state = 'gone'
           t.t = 8 + this.r() * 12
         }
       }
-      t.mesh.visible = t.state !== 'gone'
-      t.mesh.position.z = t.z
+      const now = t.run?.now(TIME.now)
+      t.cars.forEach((car, k) => {
+        const off = (k - (COACHES - 1) / 2) * COACH
+        const p = car.position
+        if (now && t.run) {
+          const at = t.run.place(now.s - off)
+          p.set(at.x, at.y, at.z)
+          car.visible = !at.dark || !t.run.place(now.s - off - 7).dark
+          if (ABOARD.line === t.run && ABOARD.coach === k) car.visible = false
+        } else {
+          p.z = t.z + off
+          car.visible = t.state !== 'gone'
+        }
+        car.visible &&= Math.abs(p.z - eye.z) < 640 && Math.abs(p.x - eye.x) < 520
+      })
+    }
+  }
+
+  /** What a train on the timetable is doing, as far as CSMT is concerned. */
+  private keepTime(t: Station['trains'][number], run: Service) {
+    const now = run.now(TIME.now)
+    t.z = t.stop - now.s
+    t.v = now.speed
+    const was = t.state
+    t.state = now.at === 0 ? 'halt' : now.dir < 0 && now.next === 0 ? 'in' : 'out'
+    t.t = now.at === 0 ? now.left : run.until(TIME.now, 0, 0)
+    if (t.state === 'halt' && was !== 'halt') this.open(t.side)
+    if (t.state !== 'in') t.told = false
+    else if (now.s < 260 && !t.told) {
+      t.told = true
+      this.arriving(t.side)
     }
   }
 
@@ -423,8 +473,9 @@ export class Station {
     for (const t of this.trains) {
       const p = PLATFORMS[t.side]
       const board = this.boards[t.side]
-      // the run in from the haze takes about thirty seconds
-      const when = t.state === 'halt' ? 'AT THE PLATFORM' : t.state === 'in' ? 'ARRIVING NOW' : t.state === 'out' ? 'LEAVING' : `NEXT IN ${Math.max(1, Math.ceil((t.t + 30) / 10) * 10)} SEC`
+      // the run in from the hills takes most of a minute
+      const left = t.run ? t.t : t.state === 'in' ? (t.stop - t.z) / FAST + 9 : t.t + 48
+      const when = t.state === 'halt' ? 'AT THE PLATFORM' : t.state === 'in' && left < 20 ? 'ARRIVING NOW' : t.state === 'out' && t.stop - t.z < 200 ? 'LEAVING' : `NEXT IN ${Math.max(1, Math.ceil(Math.max(20, left) / 10) * 10)} SEC`
       if (when === board.said) continue
       board.said = when
       const c = board.cv.getContext('2d')!
@@ -441,8 +492,8 @@ export class Station {
     }
   }
 
-  step(dt: number) {
-    this.move(dt)
+  step(dt: number, eye: C.P) {
+    this.move(dt, eye)
     this.show()
   }
 }

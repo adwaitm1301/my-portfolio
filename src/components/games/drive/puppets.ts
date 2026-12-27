@@ -351,6 +351,20 @@ export function distant(she: boolean) {
   return f.done()
 }
 
+/** And from the far end of the road, where they are only a few dots high. */
+export function speck(she: boolean) {
+  const f = new Figure()
+  if (she) f.limb(SKIRT, [0, HIP, 0], [0, 0.49, 0], (b) => void b.finish(0.8).add(tube([[0.05, 0.19, 0.19], [1.0, 0.11, 0.15]], 5), '#ffffff'))
+  else for (const s of [-1, 1]) f.limb(s < 0 ? LEFT_LEG : RIGHT_LEG, [0, HIP, s * 0.088], [0, 0.49, s * 0.088], (b) => void b.finish(0.9, 0, BOTTOM).add(tube([[0.03, 0.075, 0.06], [0.92, 0.08, 0.072]], 3), '#ffffff', place(0, 0, s * 0.088)))
+  f.limb(BODY, none, none, (b) => void b.finish(0.85).add(tube([[0.8, 0.13, 0.17], [1.3, 0.124, 0.19], [1.48, 0.06, 0.08]], 5), '#ffffff'))
+  for (const s of [-1, 1]) f.limb(s < 0 ? LEFT_ARM : RIGHT_ARM, [0, 1.4, s * 0.19], [0, 1.13, s * 0.205], (b) => void b.finish(0.8, 0, she ? SKIN : 0).add(tube([[0.76, 0.04, 0.04], [1.43, 0.06, 0.055]], 3), '#ffffff', place(0, 0, s * 0.205)))
+  f.limb(HEAD, [0, 1.5, 0], none, (b) => {
+    b.finish(0.75, 0, SKIN).add(new THREE.OctahedronGeometry(1), '#ffffff', place(0.015, 1.6, 0, 0, 0, 0, 0.115, 0.17, 0.1))
+    b.finish(0.8, 0, OWN).add(new THREE.OctahedronGeometry(1), '#15100e', place(-0.02, 1.68, 0, 0, 0, 0.4, 0.125, 0.11, 0.105))
+  }, 1.1)
+  return f.done()
+}
+
 /* ---------- everyone of one kind, drawn in one go ---------- */
 
 const WIDE = 7

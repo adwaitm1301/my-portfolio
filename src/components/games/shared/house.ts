@@ -16,8 +16,8 @@ export interface House {
 const deco = ['#fff0d6', '#ffe0c2', '#dfe9d8', '#ffd3bd', '#fff3c9']
 const plain = ['#e8bda2', '#d9b7ae', '#ecd2a6', '#c9bcc4', '#e2c6b0', '#c4ccd6']
 
-/** One building, with a row of Mumbai shops along the street if it has them. */
-export function house(b: Blocks, h: House, r: Rand, shops: boolean) {
+/** One building, with a row of Mumbai shops along the street if it has them. Ledges, tanks and the like go in `t`, which can be left out from far away. */
+export function house(b: Blocks, h: House, r: Rand, shops: boolean, t: Blocks = b) {
   const deck = !shops ? 0.4 : h.kind === 'tower' ? 5.2 : 4.1
   const rows = Math.max(1, Math.round((h.h - deck) / 3.2))
   const top = deck + rows * 3.2
@@ -46,21 +46,25 @@ export function house(b: Blocks, h: House, r: Rand, shops: boolean) {
     const u0 = Math.floor(r() * 8) / 8
     b.quad([[p[0], 0, p[1]], [q[0], 0, q[1]], [q[0], deck - 0.35, q[1]], [p[0], deck - 0.35, p[1]]], keep, [[u0, 0], [u0 + many / 8, 0], [u0 + many / 8, 1], [u0, 1]])
   }
-  b.on('plaster').box(h.x, deck - 0.4, h.z, h.w + (shops ? 1.7 : 0.4), 0.4, h.d + (shops ? 1.7 : 0.4), tone)
+  b.on('plaster').quad([[x1, top + 0.12, z1], [x2, top + 0.12, z1], [x2, top + 0.12, z2], [x1, top + 0.12, z2]], '#8d8279')
+  b.box(h.x - h.w * 0.2, top, h.z + h.d * 0.12, 3, 2.7, 3.2, tone)
+  if (shops) b.box(h.x, deck - 0.4, h.z, h.w + 1.7, 0.4, h.d + 1.7, tone)
   if (h.kind === 'deco') {
-    for (let y = deck + 3.2; y < top + 0.1; y += 3.2) b.box(h.x, y - 0.24, h.z, h.w + 0.8, 0.22, h.d + 0.8, '#fff6e6')
     // the stepped fin over the door
     b.box(x1 + 0.1, deck, h.z, 0.9, rows * 3.2 + 2.6, 1.7, '#fff6e6').box(x1 + 0.1, deck, h.z - 1.15, 0.7, rows * 3.2 + 1.6, 0.6, '#fff6e6').box(x1 + 0.1, deck, h.z + 1.15, 0.7, rows * 3.2 + 1.6, 0.6, '#fff6e6')
+  }
+  t.on('plaster')
+  if (!shops) t.box(h.x, deck - 0.4, h.z, h.w + 0.4, 0.4, h.d + 0.4, tone)
+  if (h.kind === 'deco') {
+    for (let y = deck + 3.2; y < top + 0.1; y += 3.2) t.box(h.x, y - 0.24, h.z, h.w + 0.8, 0.22, h.d + 0.8, '#fff6e6')
   } else if (!glass)
-    for (let y = deck + 3.2; y < top; y += 3.2) for (const s of [-1, 1]) b.box(h.x + s * (h.w / 2 + 0.3), y - 0.16, h.z, 0.62, 0.16, h.d * 0.94, '#e9ddcf')
+    for (let y = deck + 3.2; y < top; y += 3.2) for (const s of [-1, 1]) t.box(h.x + s * (h.w / 2 + 0.3), y - 0.16, h.z, 0.62, 0.16, h.d * 0.94, '#e9ddcf')
   // roof: parapet, stair room, tanks, a dish or a mast
-  b.box(h.x, top, h.z, h.w, 0.12, h.d, '#8d8279')
-  for (const s of [-1, 1]) b.box(h.x + s * (h.w / 2 - 0.12), top, h.z, 0.24, 1, h.d, tone).box(h.x, top, h.z + s * (h.d / 2 - 0.12), h.w, 1, 0.24, tone)
-  b.box(h.x - h.w * 0.2, top, h.z + h.d * 0.12, 3, 2.7, 3.2, tone)
-  b.on('paint').finish(0.5)
-  for (let k = 0; k < 1 + (h.tone % 2); k++) b.add(new THREE.CylinderGeometry(0.72, 0.78, 1.5, 14), '#0f1013', place(h.x + h.w * 0.22, top + 1.4, h.z - h.d * 0.2 + k * 1.8)).add(new THREE.CylinderGeometry(0.3, 0.72, 0.3, 14), '#0f1013', place(h.x + h.w * 0.22, top + 2.3, h.z - h.d * 0.2 + k * 1.8))
+  for (const s of [-1, 1]) t.box(h.x + s * (h.w / 2 - 0.12), top, h.z, 0.24, 1, h.d, tone).box(h.x, top, h.z + s * (h.d / 2 - 0.12), h.w, 1, 0.24, tone)
+  t.on('paint').finish(0.5)
+  for (let k = 0; k < 1 + (h.tone % 2); k++) t.add(new THREE.CylinderGeometry(0.72, 0.78, 1.5, 14), '#0f1013', place(h.x + h.w * 0.22, top + 1.4, h.z - h.d * 0.2 + k * 1.8)).add(new THREE.CylinderGeometry(0.3, 0.72, 0.3, 14), '#0f1013', place(h.x + h.w * 0.22, top + 2.3, h.z - h.d * 0.2 + k * 1.8))
   if (h.kind === 'tower') {
-    b.finish(0.4, 0.8).add(new THREE.CylinderGeometry(0.04, 0.1, 8, 6), '#6a6c72', place(h.x - h.w * 0.2, top + 6.6, h.z + h.d * 0.12))
-    b.finish(0.4, 0, 8).add(new THREE.SphereGeometry(0.16, 8, 6), '#ff2412', place(h.x - h.w * 0.2, top + 10.7, h.z + h.d * 0.12))
+    b.on('paint').finish(0.4, 0.8).add(new THREE.CylinderGeometry(0.04, 0.1, 8, 4, 1, true), '#6a6c72', place(h.x - h.w * 0.2, top + 6.6, h.z + h.d * 0.12))
+    b.finish(0.4, 0, 8).box(h.x - h.w * 0.2, top + 10.55, h.z + h.d * 0.12, 0.28, 0.28, 0.28, '#ff2412')
   }
 }

@@ -5,9 +5,9 @@ import { rng } from '../shared/rand'
 import * as C from './city'
 
 /** The handcarts on the pavement: tea, vada pav, fruit and green coconuts. */
-export function stalls(b: Blocks) {
+export function stalls(b: Blocks, list: C.Stall[]) {
   const r = rng(17)
-  for (const s of C.STALLS) {
+  for (const s of list) {
     const [c, n] = [Math.cos(s.a), Math.sin(s.a)]
     // forward is where the customers stand, left runs along the cart
     const at = (f: number, l: number, y: number, rx = 0, rz = 0, sx = 1, sy = 1, sz = 1) => place(s.x + c * f - n * l, y, s.z + n * f + c * l, rx, -s.a, rz, sx, sy, sz)
@@ -71,7 +71,10 @@ export function stalls(b: Blocks) {
       b.finish(0.9, 0, -1).add(new THREE.CylinderGeometry(0.2, 0.16, 0.34, 9, 1, true), '#3f6fa0', at(-0.25, 1.18, 0.28))
     }
   }
-  // the watchman's hut has a chair nobody sits on
+}
+
+/** The watchman's hut has a chair nobody sits on. */
+export function chair(b: Blocks) {
   const h = C.HUT
   b.on('paint').finish(0.7, 0, -1).box(h.x + 0.2, 0.1, h.z + 1.6, 0.4, 0.42, 0.4, '#2f5f94').box(h.x + 0.38, 0.5, h.z + 1.6, 0.05, 0.42, 0.4, '#2f5f94')
 }

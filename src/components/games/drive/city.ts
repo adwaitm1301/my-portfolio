@@ -14,6 +14,8 @@ export interface Box {
   h: number
   /** Which way its width points, if not due east. */
   a?: number
+  /** Low enough to step over on foot, though not to drive over. */
+  low?: boolean
 }
 export interface House extends Box {
   kind: 'deco' | 'block' | 'tower'
@@ -28,13 +30,15 @@ export const marine = (z: number) => coast(z) + 13
 
 export const AVENUES = [95, 150, 205, 270, 335]
 const LAST = AVENUES[AVENUES.length - 1]
-/** CSMT, east of the last avenue: its front along the road, and four lines behind. */
-export const STATION_YARD = { FENCE: LAST + 22, TRACKS: [LAST + 37, LAST + 44, LAST + 61, LAST + 68] }
+/** CSMT, east of the last avenue: its front along the road, four lines behind, and the two ends of its platforms. */
+export const STATION_YARD = { FENCE: LAST + 22, TRACKS: [LAST + 37, LAST + 44, LAST + 61, LAST + 68], HEAD: -34, FOOT: 106 }
 const YARD_X = STATION_YARD.FENCE
 export const STREETS = [-235, -180, -125, -70, -15, 40, 95, 150, 205]
 export const HALF_A = 7
 export const HALF_S = 6
 export const RAIL = 122.5
+/** The elevated metro: where its deck begins and ends, the middle of each station, and its legs north of the creek. */
+export const METRO = { z1: -428, z2: 220, halts: [183, 13, -398], piers: [-270, -288, -311, -333, -355, -378, -401, -424] }
 
 const range = (a: number, b: number, step: number) => Array.from({ length: Math.floor((b - a) / step) + 1 }, (_, i) => a + i * step)
 
@@ -116,22 +120,84 @@ export const CLOCKTOWER = { x: 110.5, z: 67 }
 export const STADIUM = { x: 238, z: -42 }
 export const ISLET = { x: -72, z: 132 }
 export const PANDAL = { x: 170, z: 192 }
-/** Named as you come near them, and on the map. */
-export const LANDMARKS = [
-  { name: 'Gateway of India', x: 178, z: 178, near: 34 },
-  { name: 'Taj Mahal Palace', x: 238, z: 178, near: 34 },
-  { name: 'Chhatrapati Shivaji Terminus', x: YARD_X - 10, z: 40, near: 34 },
-  { name: 'Rajabai Clock Tower', x: 110, z: 67, near: 30 },
-  { name: 'Wankhede Stadium', x: 238, z: -42, near: 38 },
-  { name: 'Haji Ali', x: -6, z: 132, near: 32 },
-  { name: 'Ganpati pandal', x: 160, z: 192, near: 20 },
-  { name: 'Municipal headquarters', x: 178, z: -200, near: 34 },
-  { name: 'Bandra Kurla Complex', x: 215, z: -370, near: 45 },
-  { name: 'Mithi Mall', x: 225, z: -505, near: 45 },
-  { name: 'Mumbai airport', x: 188, z: -680, near: 45 },
-  { name: 'Atal Setu', x: 700, z: -330, near: 45 },
-  { name: 'Navi Mumbai', x: 1285, z: -330, near: 50 },
+/** Named as you come near them, and on the map: the name, where it is, and how close is close. */
+const { PI } = Math
+type Stop = [x: number, z: number, a: number]
+/** What there is to see, how near counts as seen, and where to pull up if no road looks straight at it. */
+const SIGHTS: [part: string, list: [name: string, x: number, z: number, near: number, stop?: Stop][]][] = [
+  ['South Mumbai', [
+    ['Gateway of India', 178, 178, 34],
+    ['Taj Mahal Palace', 238, 178, 34],
+    ['Chhatrapati Shivaji Terminus', YARD_X - 10, 40, 34],
+    ['Rajabai Clock Tower', 110, 67, 30],
+    ['Wankhede Stadium', 238, -42, 42, [203, -21, -0.45]],
+    ['Haji Ali', -6, 132, 32, [9, 139, -2.75]],
+    ['Ganpati pandal', 160, 192, 20],
+    ['Municipal headquarters', 178, -200, 34],
+    ['General Post Office', 366, 168, 38],
+    ['Colaba seafront', 62, 214, 26],
+    ['Bandra Worli Sea Link', -98, -152, 30],
+  ]],
+  ['Bandra and BKC', [
+    ['Bandra Fort', -36, -284, 34, [-15.5, -267, -2.75]],
+    ['Joggers Park', 16, -400, 30],
+    ['Bandra Kurla Complex', 215, -370, 45],
+    ['Mithi Mall', 225, -505, 45],
+    ['Dharavi', 470, -450, 32],
+  ]],
+  ['Juhu, Andheri and Powai', [
+    ['Juhu Beach', -76, -652, 42, [-47.6, -778, -1.66]],
+    ['Mumbai airport', 188, -680, 45],
+    ['Asalpha painted hill', 500, -652, 38, [481, -652, 0]],
+    ['Powai Lake', 514, -852, 42, [497, -848, 0]],
+  ]],
+  ['Goregaon to Dahisar', [
+    ['Versova fishing village', -50, -992, 34],
+    ['Film City', 232, -955, 42, [217, -955, 0]],
+    ['Madh Fort', -70, -1096, 46, [-43, -1096, PI]],
+    ['Orlem Church', 18, -1131, 52, [24, -1118, -2.3]],
+    ['Masti World', 45, -1270, 32],
+    ['Global Vipassana Pagoda', -62, -1272, 46, [-33, -1272, PI]],
+    ['Dahisar salt pans', -56, -1412, 42],
+  ]],
+  ['Sanjay Gandhi National Park', [
+    ['Park gate', 222, -1180, 34, [214, -1182, 0]],
+    ['Boating lake', 320, -1244, 42, [306, -1220, -0.75]],
+    ['Vihar Lake', 440, -1066, 50, [434.5, -1040, -PI / 2]],
+    ['Kanheri Caves', 572, -1212, 38, [552, -1212, 0]],
+    ['City viewpoint', 549, -1354, 28, [546, -1354, PI]],
+  ]],
+  ['Mira Road and Bhayandar', [
+    ['Naya Nagar', 5, -1551, 38],
+    ['Bhayandar market', 46, -1671, 34],
+    ['Jesal Park', 24, -1784, 34],
+    ['Kashimira statue', 243, -1727, 44],
+    ['Ghodbunder Fort', 212, -1784, 38],
+  ]],
+  ['Mulund and Thane', [
+    ['Gaimukh Chowpatty', 694, -1784, 34],
+    ['Hiranandani Estate', 790, -1733, 46],
+    ['Brahmand', 770, -1597, 34],
+    ['Upvan Lake', 712, -1492, 42],
+    ['Thane Central Park', 868, -1479, 32],
+    ['Talao Pali', 780, -1360, 46],
+    ['Thane station', 721, -1300, 34],
+    ['Panch Rasta', 775, -1120, 38],
+    ['Eastern Express Highway', 745, -620, 60],
+  ]],
+  ['Across the harbour', [
+    ['Atal Setu', 700, -330, 45],
+    ['Navi Mumbai', 1285, -330, 50],
+    ['Navi Mumbai airport', 1420, -330, 60],
+    ['Seawoods Mall', 1410, -640, 46],
+    ['Vashi Stadium', 1355, -905, 62, [1412, -930, PI]],
+    ['Palm Beach Road', 1284, -1030, 50],
+    ['Airoli Bridge', 1090, -1300, 70],
+    ['Farmers market', 1355, -1140, 48],
+    ['Nhava Sheva port', 1345, -218, 74],
+  ]],
 ]
+export const LANDMARKS = SIGHTS.flatMap(([part, list]) => list.map(([name, x, z, near, stop]) => ({ part, name, x, z, near, stop: stop && { x: stop[0], z: stop[1], a: stop[2] } })))
 /** Ground the ordinary buildings leave free. */
 const KEEP = [
   [104, 118, 56, 80],
@@ -170,8 +236,8 @@ export const HOUSES: House[] = (() => {
           if (x > MAIDAN.x1 - 14 && x < 86 && z > 46 && z < 90) continue
           if (KEEP.some(([x1, x2, z1, z2]) => x > x1 && x < x2 && z > z1 && z < z2)) continue
           if (which === 2 && ((z > 150 && z < 205) || (z > -125 && z < -70) || z < -180)) continue
-          const kind = which === 0 && i === 0 ? 'deco' : r() < (z < 0 ? 0.38 : 0.16) ? 'tower' : 'block'
-          const h = kind === 'deco' ? 13 + Math.floor(r() * 3) * 3.2 : kind === 'tower' ? 34 + r() * 34 : 11 + Math.floor(r() * 5) * 3.2
+          const kind = which === 0 && i === 0 ? 'deco' : r() < (z < -60 ? 0.46 : z < 0 ? 0.38 : 0.16) ? 'tower' : 'block'
+          const h = kind === 'deco' ? 13 + Math.floor(r() * 3) * 3.2 : kind === 'tower' ? (z < -60 ? 52 : 34) + r() * (z < -60 ? 46 : 34) : 11 + Math.floor(r() * 5) * 3.2
           const slim = kind === 'tower' ? 0.72 : 0.92
           out.push({ x, z, w: wide * slim, d: deep * slim, h, kind, tone: Math.floor(r() * 100) })
         }
@@ -222,6 +288,9 @@ export const SOLID: Box[] = [
   ...[36.2, 43.8].map((z) => ({ x: YARD_X, z, w: 2.2, d: 1.2, h: 4 })),
   ...[12, 68].map((z) => ({ x: YARD_X - 0.25, z, w: 3.5, d: 32, h: 10 })),
 ]
+/** The post office with the big dome, in the gardens behind the station. */
+export const GPO: Box = { x: 389, z: 168, w: 28, d: 46, h: 13 }
+SOLID.push(GPO, { x: YARD_X + 29.2, z: STATION_YARD.FOOT + 0.6, w: 58, d: 0.8, h: 4.6 })
 /** In a car's way, though not in a walker's. */
 export const CAB_ONLY: Box[] = [{ x: YARD_X, z: 40, w: 0.5, d: 22.5, h: 3 }]
 
@@ -238,6 +307,10 @@ export const townKerb = (z: number) => marine(z) + KERB_A * slant(z)
 export const MOUTHS = [-235, -70]
 const LIP = LINK_HALF + 0.12
 export const atMouth = (z: number, room = 0) => MOUTHS.some((m) => Math.abs(z - m) < LINK_HALF + 0.65 + room)
+
+/** The roads from the suburbs come in here, over the creek. */
+export const GAPS = [[85.5, 104.5], [188, 222]]
+export const inGap = (x: number, z: number) => z < -240 && GAPS.some(([a, b]) => x > a && x < b)
 
 const along = (f: (z: number) => number, a: number, b: number): P[] => {
   const n = Math.max(1, Math.ceil(Math.abs(b - a) / 4))
@@ -365,7 +438,7 @@ export const FURNITURE: Box[] = [
 export type Job =
   | { kind: 'collect'; at: P[]; then?: P }
   | { kind: 'rush'; to: P; seconds: number; name: string; late: string }
-  | { kind: 'riddle'; to: P }
+  | { kind: 'riddle'; to: P; name: string }
   | { kind: 'follow'; seconds: number }
   | { kind: 'inside'; to: P }
 
@@ -380,6 +453,7 @@ export interface Fare {
 }
 
 const shore = (z: number): P => ({ x: marine(z) - 3.8, z })
+/** In the order the game leads you round: each one waits a short drive from where the last one ended. */
 export const FARES: Fare[] = [
   {
     id: 1,
@@ -402,6 +476,14 @@ export const FARES: Fare[] = [
     },
   },
   {
+    id: 8,
+    at: { x: 146.2, z: 122 },
+    color: '#e8a0c8',
+    says: 'Saab, forty tiffins and one train! CSMT, jaldi!',
+    task: 'Get the dabbawala to the station',
+    job: { kind: 'rush', to: { x: YARD_X - 15, z: 40 }, seconds: 42, name: 'CSMT', late: 'That local has gone. Luckily there is one every four minutes.' },
+  },
+  {
     id: 2,
     at: { x: 146.2, z: -42 },
     color: '#ffb040',
@@ -414,32 +496,24 @@ export const FARES: Fare[] = [
     at: { x: 146.2, z: -98 },
     color: '#78c5cf',
     says: 'The rule says nobody goes through that gate. It says nothing else.',
-    task: 'Get into the yard without using the gate',
+    task: 'Get into the yard through the gap in the back wall',
     job: { kind: 'inside', to: { x: 178, z: -97 } },
   },
   {
-    id: 3,
-    at: { x: 91.2, z: -150 },
-    color: '#f3cd52',
-    says:
-      'Great question! There are many lovely places to visit, and everyone enjoys different things. It’s the stone arch by the harbour, in the south-east. Of course, it depends on your mood.',
-    task: 'One sentence of that was useful. Go there',
-    job: { kind: 'riddle', to: { x: 178, z: 178 } },
-  },
-  {
     id: 4,
-    at: { x: 201.2, z: 15 },
+    at: { x: 286.6, z: -398 },
     color: '#c5d67c',
     says: 'See that cab ahead? Drive together and you both win. No ramming.',
     task: 'Stay close to the green cab',
     job: { kind: 'follow', seconds: 18 },
   },
   {
-    id: 8,
-    at: { x: 146.2, z: 122 },
-    color: '#e8a0c8',
-    says: 'Saab, forty tiffins and one train! CSMT, jaldi!',
-    task: 'Get the dabbawala to the station',
-    job: { kind: 'rush', to: { x: YARD_X - 15, z: 40 }, seconds: 42, name: 'CSMT', late: 'That local has gone. Luckily there is one every four minutes.' },
+    id: 3,
+    at: { x: 91.2, z: -392 },
+    color: '#f3cd52',
+    says:
+      'Great question! There are many lovely places to visit, and everyone enjoys different things. It’s Juhu Beach, up the coast from here. Of course, it depends on your mood.',
+    task: 'One sentence of that was useful. Go to Juhu Beach',
+    job: { kind: 'riddle', to: { x: -47.6, z: -760 }, name: 'Juhu Beach' },
   },
 ]

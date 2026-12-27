@@ -1,6 +1,6 @@
 import type { Wheel } from '../shared/kit'
 import * as C from './city'
-import * as N from './north'
+import * as L from './land'
 import { LAD, type Crowd, type Person } from './crowd'
 import { under, WALL } from './ground'
 
@@ -11,6 +11,8 @@ const [WALK, RUN, BACK, TURN] = [3.2, 6.4, 1.8, 2.8]
 export class OnFoot {
   private p: Person
   out = false
+  /** Being carried by something else, so walking does nothing here. */
+  held = false
 
   constructor(
     private crowd: Crowd,
@@ -25,6 +27,9 @@ export class OnFoot {
     crowd.scripts.push((dt) => this.step(dt))
   }
 
+  get body() {
+    return this.p
+  }
   get x() {
     return this.p.x
   }
@@ -57,6 +62,22 @@ export class OnFoot {
     return false
   }
 
+  /** Stand at the clear spot nearest to here. */
+  put(x: number, z: number, a: number) {
+    let at = { x, z }
+    for (let r = 0; r < 14; r += 0.5) {
+      const n = r ? 12 : 1
+      const i = Array.from({ length: n }, (_, k) => (k / n) * Math.PI * 2).findIndex((t) => this.clear(x + Math.cos(t) * r, z + Math.sin(t) * r))
+      if (i < 0) continue
+      at = { x: x + Math.cos((i / n) * Math.PI * 2) * r, z: z + Math.sin((i / n) * Math.PI * 2) * r }
+      break
+    }
+    Object.assign(this.p, { ...at, a, y: 0.1, mode: 'cue', act: 'stand', v: 0 })
+    Object.assign(this.p.was, { ...at, a, y: 0.1 })
+    this.out = true
+    this.held = false
+  }
+
   enter() {
     this.p.mode = 'away'
     this.out = false
@@ -64,12 +85,14 @@ export class OnFoot {
 
   private clear(x: number, z: number) {
     // nobody strolls across the lines
-    if (z < C.NORTH + 0.8) return N.walkable(x, z)
-    return under(x, z) !== WALL && x < C.STATION_YARD.TRACKS[0] - 2.2
+    if (z < C.NORTH + 0.8) return L.walkable(x, z)
+    const { FENCE, TRACKS, HEAD, FOOT } = C.STATION_YARD
+    if (x > FENCE && (x > TRACKS[0] - 2.2 || z < HEAD + 0.6 || z > FOOT)) return false
+    return under(x, z) !== WALL
   }
 
   private step(dt: number) {
-    if (!this.out) return
+    if (!this.out || this.held) return
     const { p } = this
     const { turn, gas, hand } = this.wheel
     p.a += turn * TURN * dt

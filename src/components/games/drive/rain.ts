@@ -10,6 +10,8 @@ const [WIDE, TALL, DROPS] = [46, 22, 2200]
 export class Rain {
   /** 0 is dry, 1 is pouring. */
   wet = 0
+  /** The camera has a roof over it. */
+  covered = false
   private on = false
   private next = FIRST
   private t = 0
@@ -63,7 +65,7 @@ export class Rain {
     if (turned) this.toggle()
     // clouds gather and clear over a few seconds
     this.wet = Math.min(1, Math.max(0, this.wet + (this.on ? dt / 6 : -dt / 9)))
-    this.mesh.visible = this.wet > 0.01
+    this.mesh.visible = this.wet > 0.01 && !this.covered
     const u = this.mesh.material.uniforms
     u.t.value = this.t % 600
     u.eye.value.copy(eye)

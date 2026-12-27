@@ -1,7 +1,7 @@
 import * as C from './city'
 import { AUNTY, BATTER, COP, LAD, MAN, STUDENT, type Crowd, type Person } from './crowd'
 import type { Act } from './acts'
-import { find, LANES, type Spot } from './lanes'
+import { find, LANES, TOWN, type Spot } from './lanes'
 import { clamp, rng } from '../shared/rand'
 import { touch, type Body, type Traffic } from './traffic'
 
@@ -399,7 +399,7 @@ export class Herd {
   /** Somewhere on the road, near the edge or right in the middle of things. */
   private put(cow: Cow, ok: (x: number, z: number) => boolean) {
     const { r } = this
-    const l = LANES[Math.floor(r() * LANES.length)]
+    const l = LANES[Math.floor(r() * TOWN)]
     if (l.kind !== 'road' || l.long < 24 || l.long > 200) return false
     find([l], 8 + r() * (l.long - 16), l.left - 0.85 - (r() < 0.6 ? 0 : r() * 3), here)
     if (!ok(here.x, here.z) || !free(here.x, here.z, 15)) return false

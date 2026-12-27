@@ -1,4 +1,4 @@
-import { busy } from './city'
+import { busy } from './land'
 import { find, LANES, type Lane, type Spot } from './lanes'
 import { clamp, rng } from '../shared/rand'
 
@@ -45,8 +45,6 @@ const SEA = new Set<Ride>(['taxi', 'car', 'hatch', 'bus'])
 
 const BEAT = 0.28
 const BEATS = 8
-/** The town only needs traffic where somebody can see it. */
-const FAR = 158
 /** And hardly any behind their back. */
 const BACK = 62
 
@@ -170,6 +168,10 @@ const there: Spot = { x: 0, z: 0, a: 0, k: 0, lane: LANES[0] }
 
 export class Traffic {
   readonly rigs: Rig[] = []
+  /** Vehicles that nobody needs just now: a quiet road has only a few. */
+  private spare: Rig[] = []
+  /** How many there is room for around the player. */
+  private room = 95
   /** The taxi with you in it, a cow, anything else that is big and in the way. */
   readonly others: Body[] = []
   walkers: Walker[] = []
@@ -177,6 +179,11 @@ export class Traffic {
   /** Out of the player's sight? */
   hidden: (x: number, z: number) => boolean = () => true
   eye: { x: number; z: number; a?: number } = { x: 0, z: 0 }
+  /** The city only needs traffic where somebody can see it, which is further on an open road. */
+  reach = 158
+  /** The roads around the player, and which part of each is close enough. */
+  private close: { l: Lane; from: number; to: number; upto: number }[] = []
+  private seen = { x: 1e9, z: 1e9, reach: 0 }
   private r = rng(21)
   private tick = 0
   private draft = new Float32Array(BEATS * 4)
@@ -198,9 +205,36 @@ export class Traffic {
     return rig
   }
 
+  private around() {
+    const { eye, seen, reach, close } = this
+    if (Math.abs(eye.x - seen.x) < 20 && Math.abs(eye.z - seen.z) < 20 && seen.reach === reach) return close
+    Object.assign(seen, { x: eye.x, z: eye.z, reach })
+    close.length = 0
+    let [sum, room] = [0, 0]
+    for (const l of LANES) {
+      if (l.kind !== 'road') continue
+      const n = l.x.length - 1
+      let [a, b] = [-1, -1]
+      for (let i = 0; i <= n; i += Math.min(8, Math.max(1, n - i))) {
+        if (Math.abs(l.x[i] - eye.x) < reach + 8 && Math.abs(l.z[i] - eye.z) < reach + 8) {
+          if (a < 0) a = i
+          b = i
+        }
+        if (i === n) break
+      }
+      if (b <= a) continue
+      const [from, to] = [(a / n) * l.long, (b / n) * l.long]
+      close.push({ l, from, to, upto: (sum += to - from) })
+      const mid = Math.round((a + b) / 2)
+      room += (to - from) * (l.fast > 1.55 ? 0.34 : l.fast > 1.2 ? 0.7 : busy(l.x[mid], l.z[mid])) * 0.034
+    }
+    this.room = Math.round(clamp(room, 9, 95))
+    return close
+  }
+
   private allowed(ride: Ride, l: Lane) {
-    const sea = l.kind === 'road' && l.long > 200
-    if (sea) return SEA.has(ride)
+    if (l.kind === 'road' && l.long > 200) return SEA.has(ride)
+    if (l.stub) return ride !== 'bus' && ride !== 'truck'
     if (l.kind === 'round') return ride === 'auto' || ride === 'share' || ride === 'scooter' || ride === 'bike'
     return !(ride === 'bus' && l.kind !== 'road' && l.bend < 6)
   }
@@ -208,20 +242,32 @@ export class Traffic {
   /** Put a vehicle somewhere free that passes `ok`. */
   settle(rig: Rig, ok: (x: number, z: number) => boolean, on?: Lane, at?: number) {
     const { r } = this
-    const l = on ?? LANES[Math.floor(r() * LANES.length)]
-    if (!on && (l.kind !== 'road' || !this.allowed(rig.ride, l))) return false
     const h = rig.habit
-    const s = at ?? h.long + r() * (l.long - h.long * 2)
+    let [l, s] = [on, at ?? 0]
+    if (!l) {
+      const close = this.around()
+      if (!close.length) return false
+      const t = r() * close[close.length - 1].upto
+      let [lo, hi] = [0, close.length - 1]
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1
+        if (close[mid].upto < t) lo = mid + 1
+        else hi = mid
+      }
+      l = close[lo].l
+      if (!this.allowed(rig.ride, l) || l.long < h.long * 2 + 4) return false
+      s = clamp(close[lo].from + r() * (close[lo].to - close[lo].from), h.long, l.long - h.long)
+    }
     const u = clamp(h.roam[0] + r() * (h.roam[1] - h.roam[0]), -l.mid + h.wide + 0.1, l.left - h.wide - 0.25)
     find([l], s, u, here)
     if (!ok(here.x, here.z)) return false
     // more of them turn up where the town is packed
-    if (!on && r() > busy(here.x, here.z) ** 1.6) return false
+    if (!on && r() > (l.fast > 1.2 ? 0.75 : busy(here.x, here.z)) ** 1.6) return false
     const box = { x: here.x, z: here.z, a: here.a, long: h.long + 1.5, wide: h.wide + 0.2 }
     for (const o of this.rigs) if (o !== rig && o.way.length && touch(box, o, 0.2)) return false
     for (const o of this.others) if (touch(box, o, 3)) return false
     for (const w of this.walkers) if (bump(box, w, w.fat + 0.3)) return false
-    Object.assign(rig, { way: [l], s, u, psi: 0, v: rig.top * 0.5, aim: u, mood: u, acc: 0, held: 0, jam: 0, stop: null, ghost: 0, x: here.x, z: here.z, a: here.a })
+    Object.assign(rig, { way: [l], s, u, psi: 0, v: rig.top * 0.5 * l.fast, aim: u, mood: u, acc: 0, held: 0, jam: 0, stop: null, ghost: 0, x: here.x, z: here.z, a: here.a })
     this.extend(rig)
     this.expect(rig)
     Object.assign(rig.was, { x: rig.x, z: rig.z, a: rig.a })
@@ -308,12 +354,12 @@ export class Traffic {
     if (g.fickle < 0) {
       g.fickle = 1.2 + r() * 4
       g.mood = h.roam[0] + r() * (h.roam[1] - h.roam[0])
-      if (LIGHT.has(g.ride) && g.ride !== 'cycle' && l0.kind === 'road' && l0.long > 26 && l0.long < 200 && g.s < l0.long * 0.4 && r() < 0.05) g.ghost = 1
+      if (LIGHT.has(g.ride) && g.ride !== 'cycle' && l0.kind === 'road' && l0.long > 26 && l0.long < 200 && !l0.stub && l0.fast < 1.2 && g.s < l0.long * 0.4 && r() < 0.05) g.ghost = 1
     }
     if (g.ghost && (l0.kind !== 'road' || g.s > l0.long - 11)) g.ghost = 0
 
     // how fast it would like to go: slower into bends, and not into a junction it cannot leave
-    let wish = g.top
+    let wish = g.top * l0.fast
     let d = -g.s
     for (let i = 0; i < g.way.length && d < 32; i++) {
       const l = g.way[i]
@@ -330,7 +376,7 @@ export class Traffic {
     // somebody wants a lift, or wants out
     if (!g.calm && (g.ride === 'share' || g.ride === 'taxi' || g.ride === 'bus')) {
       g.errand -= BEAT * 0.4
-      if (!g.stop && g.errand < 0 && l0.kind === 'road' && l0.long < 200) {
+      if (!g.stop && g.errand < 0 && l0.kind === 'road' && l0.long < 200 && (l0.of < 2 || l0.rank === l0.of - 1)) {
         const s = g.s + 7 + g.v * 1.3
         if (s < l0.long - 8 - g.long && g.s > 4) g.stop = { s, wait: 2.5 + r() * 4 }
       }
@@ -454,6 +500,23 @@ export class Traffic {
     // one vehicle at a time, see if anyone far away would be more use nearby
     const g = rigs[this.tick % rigs.length]
     if (!g.calm) this.recycle(g)
+    if (this.tick % 5 === 0) this.around()
+    if (this.tick % 5 === 1 && rigs.length < this.room && this.spare.length) this.call(this.spare[this.tick % this.spare.length])
+  }
+
+  /** Off the road until it is wanted again. */
+  private rest(g: Rig) {
+    this.rigs.splice(this.rigs.indexOf(g), 1)
+    this.spare.push(g)
+  }
+  private call(g: Rig, near = false) {
+    const ok = this.settle(g, (x, z) => {
+      const e = this.off(x, z)
+      return e > (near ? 14 : 42) && e < this.reach - 12 && (near || this.hidden(x, z))
+    })
+    if (!ok) return
+    this.spare.splice(this.spare.indexOf(g), 1)
+    this.rigs.push(g)
   }
 
   /** Metres from the player, where anything well behind them counts as a long way off. */
@@ -461,7 +524,7 @@ export class Traffic {
     const { eye } = this
     const [dx, dz] = [x - eye.x, z - eye.z]
     const d = Math.hypot(dx, dz)
-    return d > BACK && eye.a !== undefined && dx * Math.cos(eye.a) + dz * Math.sin(eye.a) < d * -0.2 ? (d * FAR) / BACK : d
+    return d > BACK && eye.a !== undefined && dx * Math.cos(eye.a) + dz * Math.sin(eye.a) < d * -0.2 ? (d * this.reach) / BACK : d
   }
 
   /** Send a vehicle somewhere else, at least `room` metres from the player. */
@@ -469,15 +532,21 @@ export class Traffic {
     for (let k = 0; k < 60; k++) {
       const ok = this.settle(g, (x, z) => {
         const e = this.off(x, z)
-        return e > room && (k > 40 || e < FAR - 12)
+        return e > room && (k > 40 || e < this.reach - 12)
       })
       if (ok) return
     }
   }
   /** The player has turned up somewhere new: bring the traffic, and clear a space. */
   gather() {
+    this.around()
+    for (const g of [...this.rigs].sort((a, b) => this.off(b.x, b.z) - this.off(a.x, a.z))) {
+      if (this.rigs.length <= this.room) break
+      if (!g.calm && !g.stop) this.rest(g)
+    }
+    for (let k = 0; k < 400 && this.rigs.length < this.room && this.spare.length; k++) this.call(this.spare[k % this.spare.length], true)
     for (const g of this.rigs) {
-      if (this.off(g.x, g.z) > FAR || this.others.some((o) => touch(g, o, 3.5))) this.away(g, 14)
+      if (this.off(g.x, g.z) > this.reach || this.others.some((o) => touch(g, o, 3.5))) this.away(g, 14)
     }
   }
   /** Run into by the player. */
@@ -501,13 +570,14 @@ export class Traffic {
 
   private recycle(g: Rig) {
     const d = this.off(g.x, g.z)
-    const lost = d > FAR || (g.held > 12 && d > 40) || (d > 60 && this.r() > busy(g.x, g.z) * 2.4)
+    const lost = d > this.reach || (g.held > 12 && d > 40) || (d > 60 && g.way[0].fast < 1.2 && this.r() > busy(g.x, g.z) * 2.4)
     if (!lost || !this.hidden(g.x, g.z)) return
+    if (this.rigs.length > this.room && !g.stop) return this.rest(g)
     for (let k = 0; k < 14; k++)
       if (
         this.settle(g, (x, z) => {
           const e = this.off(x, z)
-          return e > 42 && e < FAR - 12 && this.hidden(x, z)
+          return e > 42 && e < this.reach - 12 && this.hidden(x, z)
         })
       )
         return

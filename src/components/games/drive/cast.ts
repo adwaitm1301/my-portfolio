@@ -5,10 +5,11 @@ import { painted, spot } from '../shared/look'
 import { clamp } from '../shared/rand'
 import { mirror, sink, strike, type Act } from './acts'
 import * as C from './city'
+import * as L from './land'
 import { AUNTY, BALLOONS, BATTER, BOSS, CALLER, CLERK, COP, COURIER, DOG, GIRL, LAD, MAN, RIDER, STUDENT, TIFFIN, UNCLE, WOMAN, type Crowd, type Person } from './crowd'
 import { BULK, HOOPS, LAMPS, LOOKS, motto, PAINTS, PLAIN, SHAPES, WHEELS, type Hoop, type Shape } from './fleet'
 import type { Flock, Herd, Match } from './life'
-import { ARM_L, ARM_R, beast, cast, distant, ELBOW_L, ELBOW_R, HIP_L, HIP_R, human, KNEE_L, KNEE_R, LEAN, NOD, OUT_L, OUT_R, pigeon, Troupe, TURN, TWIST, type Dress, type Tones } from './puppets'
+import { ARM_L, ARM_R, beast, cast, distant, ELBOW_L, ELBOW_R, HIP_L, HIP_R, human, KNEE_L, KNEE_R, LEAN, NOD, OUT_L, OUT_R, pigeon, speck, Troupe, TURN, TWIST, type Dress, type Tones } from './puppets'
 import type { Rig, Traffic } from './traffic'
 
 /* Draws the people and the traffic: only what is in view, everything of one kind in one go. */
@@ -90,12 +91,20 @@ interface Look {
   seen: number
   lit: number
 }
-const [NEAR, FAR] = [44, 250]
+/** Every detail up to here, then simpler, then hardly more than an outline. */
+const [NEAR, MID, FAR] = [40, 82, 250]
 
 /** Can the sun reach this spot, or is something tall in the way? */
 function sunny(sun: THREE.Vector3, x: number, z: number, y = 1) {
   const flat = Math.hypot(sun.x, sun.z)
   const [dx, dz, up] = [sun.x / flat, sun.z / flat, sun.y / flat]
+  if (z < C.NORTH) {
+    for (let t = 4; t < 90 && y + t * up < 45; t += 5) {
+      const [u, v] = [x + dx * t, z + dz * t]
+      for (const b of L.SOLID.at(u, v)) if (b.h > y + t * up && b.h > 4 && Math.abs(u - b.x) < b.w / 2 && Math.abs(v - b.z) < b.d / 2) return false
+    }
+    return true
+  }
   // the railway throws a stripe of its own
   const r = (x - C.RAIL) / -dx
   if (r > 0 && y + r * up > 7.4 - 3.4 * up && y + r * up < 9.3 + 3.4 * up) return false
@@ -122,7 +131,9 @@ const GLOWS = 340
 export class Cast {
   private near = new Map<number, Troupe>()
   private far: Troupe[]
+  private dots: Troupe[]
   private shadows: Troupe
+  private dim: Troupe
   private pigeons: Troupe
   private ball: THREE.Mesh
   private looks = new WeakMap<object, Look>()
@@ -151,14 +162,18 @@ export class Cast {
     const shadow = { sun, haze }
     const people = (body: THREE.BufferGeometry, most: number, dark = false) => {
       const t = new Troupe(body, most, dark ? shadow : undefined)
+      // these are also seen inside a train in a tunnel, where nothing else is drawn
+      if (!dark) t.mesh.layers.enable(1)
       scene.add(t.mesh)
       return t
     }
     for (const [k, d] of Object.entries(DRESS)) this.near.set(+k, people(human(d), 48))
     this.near.set(DOG, people(beast('dog', '#b98a58', '#8a6238'), 16))
     this.near.set(-1, people(beast('cow', '#e8e0d2', '#8d6a4c'), 6))
-    this.far = [people(distant(false), 230), people(distant(true), 170)]
-    this.shadows = people(distant(false), 260, true)
+    this.far = [people(distant(false), 170), people(distant(true), 130)]
+    this.dots = [people(speck(false), 330), people(speck(true), 230)]
+    this.shadows = people(distant(false), 110, true)
+    this.dim = people(speck(false), 200, true)
     this.pigeons = people(pigeon(), life.flock.birds.length)
     this.ball = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), new THREE.MeshStandardMaterial({ color: '#b3201a', roughness: 0.5 }))
     scene.add(this.ball)
@@ -269,12 +284,12 @@ export class Cast {
     this.n.clear()
     this.brollies = 0
 
-    for (const p of this.crowd.people) {
+    for (const p of this.crowd.awake) {
       if (p.mode === 'away') continue
       const x = p.was.x + (p.x - p.was.x) * mix
       const z = p.was.z + (p.z - p.was.z) * mix
       const d = Math.hypot(x - eye.x, z - eye.z)
-      if (d > FAR || !this.visible(x, 1, z, 3.2)) continue
+      if (d > FAR || !this.visible(x, p.y + 0.9, z, 3.2)) continue
       this.person(p, x, z, d, dt, mix)
     }
     for (const { who: p } of this.life.herd.cows) {
@@ -299,10 +314,11 @@ export class Cast {
     for (const g of this.traffic.rigs) this.rig(g, dt, mix, eye)
 
     // the taxi itself
-    for (const b of BULK.taxi) this.box(player.x, player.z, -player.a, b, player.y + 0.05, 1)
-    this.under.set(this.count.under++, player.x, player.y < -0.3 ? -9 : 0.13, player.z, -player.a, 5.2, 2.7)
+    const [ground, slope] = this.stands(player.x, player.z, player.a)
+    if (!ground) for (const b of BULK.taxi) this.box(player.x, player.z, -player.a, b, player.y + 0.05, 1)
+    this.under.set(this.count.under++, player.x, player.y < -0.3 ? -9 : ground + 0.13, player.z, -player.a, 5.2, 2.7, slope)
 
-    for (const t of [...this.near.values(), ...this.far, this.shadows, this.pigeons]) t.show()
+    for (const t of [...this.near.values(), ...this.far, ...this.dots, this.shadows, this.dim, this.pigeons]) t.show()
     for (const m of [...this.shapes.values(), ...this.plain.values(), ...this.hoops.values()]) {
       m.count = this.n.get(m) ?? 0
       m.visible = m.count > 0
@@ -323,7 +339,7 @@ export class Cast {
     this.glow.geometry.getAttribute('position').needsUpdate = true
     this.glow.geometry.getAttribute('color').needsUpdate = true
 
-    for (const p of this.crowd.people) {
+    for (const p of this.crowd.awake) {
       if (!p.shout) continue
       if (Math.hypot(p.x - eye.x, p.z - eye.z) < 45) this.say(p, p.shout)
       p.shout = ''
@@ -339,54 +355,65 @@ export class Cast {
     }
   }
 
+  /** How high the road is under a car, and how steep. */
+  private stands(x: number, z: number, a: number) {
+    if (z > C.NORTH) return [0, 0]
+    const y = L.lift(x, z)
+    return [y, Math.atan2(L.lift(x + Math.cos(a) * 1.3, z + Math.sin(a) * 1.3) - y, 1.3)]
+  }
+
   /** Ease a body into a pose, look at whatever it is looking at, and put it on the ground. */
   private person(p: Person, x: number, z: number, d: number, dt: number, mix: number) {
     const l = this.look(p, p.body, p.dye)
     const { spare, hands } = this
     const a = p.was.a + wrap(p.a - p.was.a) * mix
-    strike(spare, p.act, p.t, p.phase, p.v, p.own)
-    if (p.act === 'halt' && p.flip) mirror(spare)
-    if (p.hands && (p.act === 'walk' || p.act === 'stand' || p.act === 'sit')) {
-      strike(hands, p.hands, p.t, p.phase, p.v, p.own)
-      for (const k of [ARM_L, ARM_R, ELBOW_L, ELBOW_R, OUT_L, OUT_R, NOD]) spare[k] = hands[k]
-    }
-    const legs = p.body === DOG || p.body < 0
-    if (p.look && !legs) {
-      const turn = wrap(Math.atan2(p.look.z - z, p.look.x - x) - a)
-      if (Math.abs(turn) < 2.3) {
-        spare[TURN] = clamp(turn, -1.15, 1.15)
-        spare[TWIST] += clamp(turn * 0.22, -0.3, 0.3)
-      }
-    }
     const fresh = this.frame - l.seen > 1
     l.seen = this.frame
-    const k = fresh ? 1 : 1 - Math.exp(-dt * (p.act === 'walk' || p.act === 'trot' || p.act === 'jump' ? 20 : 9))
-    for (let i = 0; i < 14; i++) l.pose[i] += (spare[i] - l.pose[i]) * k
+    // far away, a third of them take a new pose each frame
+    const still = !fresh && d > MID && (this.frame + p.id) % 3 !== 0
+    const legs = p.body === DOG || p.body < 0
+    if (!still) {
+      strike(spare, p.act, p.t, p.phase, p.v, p.own)
+      if (p.act === 'halt' && p.flip) mirror(spare)
+      if (p.hands && (p.act === 'walk' || p.act === 'stand' || p.act === 'sit')) {
+        strike(hands, p.hands, p.t, p.phase, p.v, p.own)
+        for (const k of [ARM_L, ARM_R, ELBOW_L, ELBOW_R, OUT_L, OUT_R, NOD]) spare[k] = hands[k]
+      }
+      if (p.look && !legs) {
+        const turn = wrap(Math.atan2(p.look.z - z, p.look.x - x) - a)
+        if (Math.abs(turn) < 2.3) {
+          spare[TURN] = clamp(turn, -1.15, 1.15)
+          spare[TWIST] += clamp(turn * 0.22, -0.3, 0.3)
+        }
+      }
+      const k = fresh ? 1 : 1 - Math.exp(-dt * (d > MID ? 3 : 1) * (p.act === 'walk' || p.act === 'trot' || p.act === 'jump' ? 20 : 9))
+      for (let i = 0; i < 14; i++) l.pose[i] += (spare[i] - l.pose[i]) * k
+    }
     const high = p.mode === 'rest' && p.seat?.high ? p.seat.high : 0
-    const want = high ? high + 0.08 - 0.9 * p.size : legs ? p.y : p.y - sink(l.pose) * p.size
-    l.y += (want - l.y) * (fresh ? 1 : 1 - Math.exp(-dt * (high ? 7 : 16)))
+    const want = high ? (p.seat?.base ?? 0) + high + 0.08 - 0.9 * p.size : legs ? p.y : p.y - sink(l.pose) * p.size
+    l.y += (want - l.y) * (fresh || Math.abs(want - l.y) > 2 ? 1 : 1 - Math.exp(-dt * (high ? 7 : 16)))
     const y = l.y + p.lift
     set(m4, x, y, z, 0, -a, 0, p.size)
     const she = p.body === AUNTY || p.body === WOMAN || p.body === GIRL
     if (d < NEAR || legs || p.body === BALLOONS) this.near.get(p.body)!.put(m4, l.pose, l.tones)
-    else this.far[she ? 1 : 0].put(m4, l.pose, l.tones)
+    else (d < MID ? this.far : this.dots)[she ? 1 : 0].put(m4, l.pose, l.tones)
     // most people carry one in July
-    if (this.wet > 0.35 && !legs && !high && d < 100 && this.brollies < 260 && p.act !== 'jump' && (Math.round(p.phase * 10) % 4)) {
+    if (this.wet > 0.35 && !p.roof && !legs && !high && d < 100 && this.brollies < 260 && p.act !== 'jump' && (Math.round(p.phase * 10) % 4)) {
       const open = Math.min(1, (this.wet - 0.35) * 3) * p.size
       set(m4, x, y, z, 0, -a, 0, open)
       this.umbrellas.setMatrixAt(this.brollies++, m4)
     }
-    if (d < 90) this.shadow(l, x, z, dt, fresh, legs ? (p.body === DOG ? HOUND : COW) : null, a)
+    if (d < 90 && p.y < 0.5) this.shadow(l, x, z, d, dt, fresh, legs ? (p.body === DOG ? HOUND : COW) : null, a)
     if (d < 70 && !high && this.count.feet < 200) this.feet.set(this.count.feet++, x, p.y + 0.025, z, legs ? -a : 0, p.body < 0 ? 2.6 : legs ? 1 : 0.85, p.body < 0 ? 1.2 : legs ? 0.5 : 0.75)
   }
 
-  private shadow(l: Look, x: number, z: number, dt: number, fresh: boolean, boxes: Slab[] | null, a: number) {
+  private shadow(l: Look, x: number, z: number, d: number, dt: number, fresh: boolean, boxes: Slab[] | null, a: number) {
     // look for the sun now and then, and fade over a step or two
     if (fresh || (this.frame + ((x * 7) | 0)) % 24 === 0) l.tones.lit = sunny(this.sun, x, z) ? 1 : 0
     l.lit += ((l.tones.lit ?? 0) - l.lit) * (fresh ? 1 : Math.min(1, dt * 6))
     if (l.lit < 0.03) return
     if (boxes) for (const b of boxes) this.box(x, z, -a, b, 0.05, l.lit)
-    else this.shadows.put(m4, l.pose, l.tones, l.lit)
+    else (d < 30 ? this.shadows : this.dim).put(m4, l.pose, l.tones, l.lit)
   }
 
   private box(x: number, z: number, yaw: number, b: Slab, y: number, lit: number, roll = 0) {
@@ -421,12 +448,14 @@ export class Cast {
     const x = g.was.x + (g.x - g.was.x) * mix
     const z = g.was.z + (g.z - g.was.z) * mix
     const d = Math.hypot(x - eye.x, z - eye.z)
-    if (d > 330 || !this.visible(x, 1.4, z, g.long + 2.6)) return
+    if (d > 330) return
+    const a = g.was.a + wrap(g.a - g.was.a) * mix
+    const [ground, slope] = this.stands(x, z, a)
+    if (!this.visible(x, ground + 1.4, z, g.long + 2.6)) return
     const shape = LOOKS[g.ride]
     const thin = shape === 'scooter' || shape === 'bike' || shape === 'cycle'
     // right up against the lens it would only be a wall in front of the taxi
     if (d < (thin ? 5.5 : 4.8)) return
-    const a = g.was.a + wrap(g.a - g.was.a) * mix
     const l = this.look(g, RIDER, Math.floor(g.tone * 1e6))
     const fresh = this.frame - l.seen > 1
     l.seen = this.frame
@@ -435,7 +464,7 @@ export class Cast {
     const pitch = thin ? 0 : -g.brake * Math.min(1, Math.abs(g.v) / 4) * 0.018
     const jolt = Math.min(1, Math.abs(g.v) / 6) * (Math.sin(g.roll * 1.9 + g.tone * 40) + Math.sin(g.roll * 3.1)) * 0.006
     const lap = shape === 'cart' ? 0.0 : jolt
-    set(m4, x, 0.08 + lap, z, roll, -a, pitch)
+    set(m4, x, ground + 0.08 + lap, z, roll, -a, pitch + slope)
     const body = m4.clone()
     const tint = g.calm ? ink('#6fae1c') : shape === 'car' || shape === 'hatch' ? pick(PAINTS, Math.floor(g.tone * 97)) : shape === 'scooter' ? pick(['#d9d6cf', '#b8241b', '#2f5f94', '#e0b23a', '#8fb5b0'], Math.floor(g.tone * 97)) : shape === 'bike' ? pick(['#17181c', '#9c1f18', '#1f3f7a', '#2a2b30'], Math.floor(g.tone * 97)) : undefined
     const close = d < (thin ? 40 : 54)
@@ -452,10 +481,10 @@ export class Cast {
     }
     this.crew(g, body, x, z, d, dt, fresh)
 
-    this.under.set(this.count.under++, x, 0.125, z, -a, g.long * (thin ? 2.1 : 2.42), thin ? 0.75 : g.wide * 2.95)
+    this.under.set(this.count.under++, x, ground + 0.125, z, -a, g.long * (thin ? 2.1 : 2.42), thin ? 0.75 : g.wide * 2.95, slope)
     if (fresh || (this.frame + ((x * 5) | 0)) % 20 === 0) l.tones.lit = sunny(this.sun, x, z) ? 1 : 0
     l.lit += ((l.tones.lit ?? 0) - l.lit) * (fresh ? 1 : Math.min(1, dt * 5))
-    if (l.lit > 0.03 && d < 150) for (const b of BULK[shape]) this.box(x, z, -a, b, 0.05, l.lit, roll)
+    if (l.lit > 0.03 && d < 150 && !ground) for (const b of BULK[shape]) this.box(x, z, -a, b, 0.05, l.lit, roll)
 
     // headlights if it is coming, tail lights if it is going, brighter when it brakes
     const lamps = LAMPS[shape]
@@ -466,8 +495,8 @@ export class Cast {
     if (k < 0.05) return
     for (const o of p[2] ? [-p[2], p[2]] : [0]) {
       const [lx, lz] = [x + c * p[0] - s * o, z + s * p[0] + c * o]
-      if (facing > 0) this.light(lx, p[1] + 0.08, lz, k, k * 0.86, k * 0.62)
-      else this.light(lx, p[1] + 0.08, lz, k, k * 0.08, k * 0.04)
+      if (facing > 0) this.light(lx, ground + p[1] + 0.08, lz, k, k * 0.86, k * 0.62)
+      else this.light(lx, ground + p[1] + 0.08, lz, k, k * 0.08, k * 0.04)
     }
   }
 
@@ -487,9 +516,9 @@ export class Cast {
       m4.premultiply(body)
       const she = who === AUNTY || who === WOMAN || who === GIRL
       if (d < NEAR) this.near.get(who)!.put(m4, l.pose, l.tones)
-      else this.far[she ? 1 : 0].put(m4, l.pose, l.tones)
+      else (d < MID ? this.far : this.dots)[she ? 1 : 0].put(m4, l.pose, l.tones)
       const own = this.looks.get(g)!
-      if (own.lit > 0.03 && g.ride !== 'auto' && g.ride !== 'share' && d < 90) this.shadows.put(m4, l.pose, l.tones, own.lit)
+      if (own.lit > 0.03 && g.ride !== 'auto' && g.ride !== 'share' && d < 90) (d < 30 ? this.shadows : this.dim).put(m4, l.pose, l.tones, own.lit)
     }
     const peer = Math.sin(t * 0.13 + g.tone * 20) * 0.4 + g.steer * 0.8
     const ride = (hip: number, knee: number, arm: number, elbow: number, lean: number) => (p: Float32Array) => {
@@ -582,7 +611,7 @@ export class Cast {
   }
 
   dispose() {
-    for (const t of [...this.near.values(), ...this.far, this.shadows, this.pigeons]) t.dispose()
+    for (const t of [...this.near.values(), ...this.far, ...this.dots, this.shadows, this.dim, this.pigeons]) t.dispose()
     for (const t of this.words.values()) t.dispose()
   }
 }

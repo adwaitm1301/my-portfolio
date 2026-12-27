@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import type { Grove } from './grove'
 import { heaven, spot, type Heaven, type Hour, type Look, type Surface } from './look'
 
 const FACES = [
@@ -142,9 +143,9 @@ export class Blocks {
     return this
   }
 
-  /** Any three.js shape, moved into place. `bend` can reshape it on the way. */
-  add(g: THREE.BufferGeometry, color: string, m?: THREE.Matrix4, bend?: (v: THREE.Vector3) => void) {
-    tint.set(color)
+  /** Any three.js shape, moved into place. `bend` can reshape it on the way, and the colour can depend on where a corner ends up. */
+  add(g: THREE.BufferGeometry, color: string | ((v: THREE.Vector3) => string), m?: THREE.Matrix4, bend?: (v: THREE.Vector3) => void) {
+    if (typeof color === 'string') tint.set(color)
     if (bend) {
       const p = g.getAttribute('position')
       for (let i = 0; i < p.count; i++) {
@@ -157,8 +158,10 @@ export class Blocks {
     const n = g.getAttribute('normal')
     const uv = g.getAttribute('uv')
     const at = this.at.pos.length / 3
-    for (let i = 0; i < p.count; i++)
+    for (let i = 0; i < p.count; i++) {
+      if (typeof color !== 'string') tint.set(color(vec.fromBufferAttribute(p, i)))
       this.put(p.getX(i), p.getY(i), p.getZ(i), n.getX(i), n.getY(i), n.getZ(i), uv ? uv.getX(i) : 0, uv ? uv.getY(i) : 0)
+    }
     if (g.index) for (const i of Array.from(g.index.array)) this.at.idx.push(at + i)
     else for (let i = 0; i < p.count; i++) this.at.idx.push(at + i)
     g.dispose()
@@ -187,33 +190,130 @@ const lay = new THREE.Matrix4()
 const turn = new THREE.Quaternion()
 const size = new THREE.Vector3()
 const UP = new THREE.Vector3(0, 1, 0)
+const ACROSS = new THREE.Vector3(0, 0, 1)
+const tip = new THREE.Quaternion()
 
 /** Scenery is cut into squares this many metres across, and only the squares in view are drawn. */
 const PATCH = 140
 
+/** A square with fewer triangles than this joins up with the ones around it: drawing ten costs as much as drawing a thousand. */
+const FEW = 900
+
 /** One big shape as several, by square. They share the same corners, so it takes no more memory. */
-function split(g: THREE.BufferGeometry) {
+function split(g: THREE.BufferGeometry, side: number) {
   const idx = g.index!
-  if (idx.count < 6000) return [g]
-  const p = g.getAttribute('position')
-  const areas = new Map<string, number[]>()
-  for (let i = 0; i < idx.count; i += 3) {
-    const [a, b, c] = [idx.getX(i), idx.getX(i + 1), idx.getX(i + 2)]
-    const k = `${Math.floor(p.getX(a) / PATCH)},${Math.floor(p.getZ(a) / PATCH)}`
+  if (idx.count < 6000 && side >= PATCH) return [g]
+  const p = g.getAttribute('position').array
+  const i3 = idx.array
+  const areas = new Map<number, number[]>()
+  for (let i = 0; i < i3.length; i += 3) {
+    const a = i3[i] * 3
+    const k = Math.floor(p[a] / side) * 4096 + Math.floor(p[a + 2] / side)
     let l = areas.get(k)
     if (!l) areas.set(k, (l = []))
-    l.push(a, b, c)
+    l.push(i3[i], i3[i + 1], i3[i + 2])
+  }
+  const done: number[][] = []
+  let small: { i: number; j: number; l: number[] }[] = []
+  const sort = (q: { i: number; j: number; l: number[] }) => void (q.l.length < FEW * 3 ? small.push(q) : done.push(q.l))
+  for (const [k, l] of areas) {
+    const i = Math.floor((k + 2048) / 4096)
+    sort({ i, j: k - i * 4096, l })
+  }
+  for (const wide of [2, 4]) {
+    const into = new Map<string, { i: number; j: number; l: number[] }>()
+    for (const q of small) {
+      const key = `${Math.floor(q.i / wide)},${Math.floor(q.j / wide)}`
+      const to = into.get(key)
+      if (to) for (const n of q.l) to.l.push(n)
+      else into.set(key, q)
+    }
+    small = []
+    into.forEach(sort)
   }
   const box = new THREE.Box3()
-  return [...areas.values()].map((l) => {
+  return [...done, ...small.map((q) => q.l)].map((l) => {
     const q = new THREE.BufferGeometry()
     for (const [name, a] of Object.entries(g.attributes)) q.setAttribute(name, a)
     q.setIndex(l)
     box.makeEmpty()
-    for (const i of l) box.expandByPoint(vec.fromBufferAttribute(p, i))
+    for (const i of l) box.expandByPoint(vec.set(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]))
     q.boundingSphere = box.getBoundingSphere(new THREE.Sphere())
     return q
   })
+}
+
+/** Scenery from several places in one, a material at a time, so that whatever stands side by side is drawn together. */
+export class Heap {
+  private all = new Map<Surface, THREE.BufferGeometry[]>()
+  add(b: Blocks) {
+    b.each((s, g) => {
+      const l = this.all.get(s)
+      if (l) l.push(pack(g))
+      else this.all.set(s, [pack(g)])
+    })
+  }
+  get surfaces() {
+    return [...this.all.keys()]
+  }
+  /** Everything of one material. It can only be taken once. */
+  take(s: Surface): { each(f: (s: Surface, g: THREE.BufferGeometry) => void): void } {
+    const l = this.all.get(s)!
+    this.all.delete(s)
+    return { each: (f) => f(s, l.length > 1 ? join(l) : l[0]) }
+  }
+}
+type Numbers = Float32Array | Int8Array | Uint8Array | Uint16Array
+function join(l: THREE.BufferGeometry[]) {
+  const g = new THREE.BufferGeometry()
+  for (const [name, first] of Object.entries(l[0].attributes) as [string, THREE.BufferAttribute][]) {
+    const parts = l.map((q) => q.getAttribute(name).array as Numbers)
+    const all = new (first.array.constructor as new (n: number) => Numbers)(parts.reduce((n, p) => n + p.length, 0))
+    let at = 0
+    for (const p of parts) {
+      all.set(p, at)
+      at += p.length
+    }
+    const a = first.clone()
+    a.array = all
+    ;(a as { count: number }).count = all.length / first.itemSize
+    g.setAttribute(name, a)
+  }
+  const idx = new Uint32Array(l.reduce((n, q) => n + q.index!.count, 0))
+  let [at, from] = [0, 0]
+  for (const q of l) {
+    const { array, count } = q.index!
+    for (let i = 0; i < count; i++) idx[at++] = array[i] + from
+    from += q.getAttribute('position').count
+  }
+  return g.setIndex(new THREE.BufferAttribute(idx, 1))
+}
+
+/** The same shape in two thirds of the memory. Once the graphics card has its copy, this one is let go. */
+function pack(g: THREE.BufferGeometry) {
+  if (g.getAttribute('normal').array instanceof Int8Array) return g
+  const n = g.getAttribute('position').count
+  const from = (name: string) => g.getAttribute(name).array
+  const nor = new Int8Array(n * 4)
+  const col = new Uint8Array(n * 3)
+  const [a, c] = [from('normal'), from('color')]
+  for (let i = 0; i < n; i++)
+    for (let k = 0; k < 3; k++) {
+      nor[i * 4 + k] = Math.round(a[i * 3 + k] * 127)
+      col[i * 3 + k] = Math.round(Math.min(1, c[i * 3 + k]) * 255)
+    }
+  g.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true))
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3, true))
+  if (g.hasAttribute('surf')) {
+    const s = from('surf')
+    const wide = new Float32Array(n * 4)
+    for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) wide[i * 4 + k] = s[i * 3 + k]
+    g.setAttribute('surf', new THREE.Float16BufferAttribute(wide, 4))
+  }
+  return g
+}
+const letGo = (g: THREE.BufferGeometry) => {
+  for (const a of [...Object.values(g.attributes), g.index!] as THREE.BufferAttribute[]) a.onUpload(() => void (a.array = new Uint8Array(0)))
 }
 
 /** Soft patches of shade under everything that moves. */
@@ -226,8 +326,10 @@ export class Shade {
     this.mesh.frustumCulled = false
     this.mesh.renderOrder = 1
   }
-  set(i: number, x: number, y: number, z: number, yaw: number, l: number, w: number) {
-    this.mesh.setMatrixAt(i, lay.compose(vec.set(x, y, z), turn.setFromAxisAngle(UP, yaw), size.set(l, 1, w)))
+  set(i: number, x: number, y: number, z: number, yaw: number, l: number, w: number, slope = 0) {
+    turn.setFromAxisAngle(UP, yaw)
+    if (slope) turn.multiply(tip.setFromAxisAngle(ACROSS, slope))
+    this.mesh.setMatrixAt(i, lay.compose(vec.set(x, y, z), turn, size.set(l, 1, w)))
     this.mesh.instanceMatrix.needsUpdate = true
   }
 }
@@ -251,6 +353,14 @@ export abstract class Stage {
   private sharp = 0
   private ratios: number[]
   private watch: ResizeObserver
+  /** Scenery that is only drawn from so far away. */
+  private veils: { m: THREE.Mesh; at: THREE.Vector3; reach: number; wide: number; top: number; lost: boolean }[] = []
+  private groves: Grove[] = []
+  /** New scenery, drawn once wherever it is, so that driving up to it later costs nothing. */
+  private fresh: THREE.Mesh[] = []
+  private turnOf = 0
+  /** The patch of ground the shadows were last worked out for. */
+  private lit = { x: 0, z: 0, half: 0 }
 
   constructor(readonly canvas: HTMLCanvasElement, readonly look: Look, hour: Hour, private haze: number) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: 'high-performance' })
@@ -291,6 +401,7 @@ export abstract class Stage {
   /** Point the shadow camera at a patch of ground `half` metres across each way. */
   protected shade(x: number, z: number, half: number) {
     const { sun } = this
+    this.lit = { x, z, half }
     sun.target.position.set(x, 0, z)
     sun.position.set(x, 0, z).addScaledVector(this.hour.sun, 600)
     sun.castShadow = true
@@ -316,15 +427,25 @@ export abstract class Stage {
   protected abstract step(): void
   protected abstract draw(dt: number, mix: number): void
 
-  protected mesh(b: Blocks) {
+  /** Scenery, cut into squares `side` metres across that are only drawn from `far` metres or nearer. */
+  protected mesh(b: { each(f: (s: Surface, g: THREE.BufferGeometry) => void): void }, far = Infinity, side = PATCH) {
     const g = new THREE.Group()
+    g.matrixAutoUpdate = false
     b.each((s, whole) => {
-      for (const geo of split(whole)) {
+      for (const geo of split(pack(whole), side)) {
         const m = new THREE.Mesh(geo, this.look.m[s])
+        if (!geo.boundingSphere) geo.computeBoundingSphere()
+        letGo(geo)
+        m.matrixAutoUpdate = false
+        if (far < Infinity) {
+          geo.computeBoundingBox()
+          this.veils.push({ m, at: geo.boundingSphere!.center, reach: far + geo.boundingSphere!.radius, wide: geo.boundingSphere!.radius, top: geo.boundingBox!.max.y, lost: false })
+        }
         m.castShadow = s !== 'asphalt' && s !== 'grass' && s !== 'paving' && s !== 'sand' && s !== 'fence'
         m.receiveShadow = true
         // the ground goes last, so nothing hidden behind a wall is ever shaded
         if (!m.castShadow) m.renderOrder = 1
+        this.fresh.push(m)
         g.add(m)
       }
     })
@@ -332,7 +453,47 @@ export abstract class Stage {
     return g
   }
 
-  /** Many copies of one thing, standing still. */
+  /** Things that look after their own detail. */
+  protected plant(...g: Grove[]) {
+    for (const k of g) {
+      this.groves.push(k)
+      k.group.matrixAutoUpdate = false
+      this.scene.add(k.group)
+    }
+  }
+
+  /** Whether the ground itself hides something this wide and this tall. */
+  protected behind(_eye: THREE.Vector3, _at: THREE.Vector3, _wide: number, _top: number) {
+    return false
+  }
+
+  /** Put away whatever is too far off to see. When the shadows are due, bring out everything that throws one. */
+  private tidy() {
+    const { camera, veils, groves } = this
+    camera.updateMatrixWorld()
+    const sunlit = this.renderer.shadowMap.needsUpdate ? this.lit : null
+    const eye = camera.position
+    for (let i = 0; i < veils.length; i++) {
+      const v = veils[i]
+      const near = v.at.distanceToSquared(eye) < v.reach * v.reach
+      // whether something stands in front changes slowly, so only a few are looked at each time
+      if (near && (this.jumped || (this.turnOf + i) % 24 === 0)) v.lost = this.behind(eye, v.at, v.wide, v.top)
+      v.m.visible = (near && !v.lost) || (!!sunlit && v.m.castShadow && Math.abs(v.at.x - sunlit.x) < sunlit.half + 60 && Math.abs(v.at.z - sunlit.z) < sunlit.half + 60)
+    }
+    this.turnOf++
+    groves.forEach((k, i) => {
+      if ((this.turnOf + i) % 3 === 0 || this.jumped) k.update(camera)
+      k.shade(sunlit)
+    })
+    this.jumped = false
+    for (const m of this.fresh) {
+      m.visible = true
+      m.frustumCulled = false
+    }
+  }
+  /** Set when the camera has cut to somewhere else, so that nothing turns up a few frames late. */
+  protected jumped = true
+
   /** Many of one thing, in neighbourhoods so those out of sight cost nothing. `dye` is the surface that takes each one's tone. */
   protected copies(b: Blocks, at: { x: number; y?: number; z: number; yaw: number; s: number; tall?: number; tone?: string }[], dye: Surface = 'leaf') {
     const g = new THREE.Group()
@@ -378,7 +539,10 @@ export abstract class Stage {
       this.step()
     }
     this.draw(dt, this.owed * 60)
+    this.tidy()
     this.renderer.render(this.scene, this.camera)
+    for (const m of this.fresh) m.frustumCulled = true
+    this.fresh.length = 0
     if (this.settled || this.clock < 2 || raw > 0.25) return
     this.pace += (raw - this.pace) * 0.05
     if (this.trial.left && !--this.trial.left && this.pace > this.trial.was * 0.88) {

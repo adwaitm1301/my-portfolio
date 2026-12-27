@@ -323,6 +323,13 @@
 .c-goal strong {
   color: #ffc21f;
 }
+.c-goal em {
+  font-style: normal;
+  font-weight: 700;
+}
+.c-goal em:not(:empty)::before {
+  content: '· ';
+}
 .c-side {
   position: absolute;
   top: 20px;
@@ -395,6 +402,56 @@
     left: 12px;
   }
 }
+.play .c-rail {
+  bottom: 148px;
+  background: #ffc21f;
+}
+.play[data-touch] .c-rail {
+  bottom: 228px;
+}
+@media (max-width: 759px) {
+  .play .c-rail,
+  .play[data-touch] .c-rail {
+    top: 288px;
+    bottom: auto;
+  }
+}
+.c-shade {
+  position: absolute;
+  inset: 0;
+  background: #050506;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.26s ease;
+}
+.c-shade[data-on] {
+  opacity: 1;
+}
+.play .c-trains > div {
+  display: block;
+  width: min(860px, 100%);
+  height: auto;
+  max-height: 100%;
+  overflow: auto;
+}
+.c-trains h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.c-trains h3 i {
+  width: 18px;
+  height: 6px;
+  border-radius: 3px;
+}
+.c-trains .c-list section button {
+  min-height: 34px;
+  font-size: 16px;
+}
+.c-trains small {
+  color: #6b5f6e;
+  font-size: 13px;
+}
 .c-atlas {
   position: absolute;
   z-index: 4;
@@ -403,15 +460,134 @@
   align-items: center;
   justify-content: center;
   padding: 16px;
-  border: 0;
   background: rgba(22, 19, 28, 0.72);
-  cursor: pointer;
+}
+.c-atlas > div {
+  display: flex;
+  max-width: 100%;
+  height: 100%;
+  max-height: 940px;
+  overflow: hidden;
+  border-radius: 22px;
+  background: var(--paper);
 }
 .c-atlas canvas {
-  max-width: 100%;
-  max-height: 100%;
-  border: 4px solid var(--ink);
-  border-radius: 18px;
+  flex: 0 1 auto;
+  height: 100%;
+  min-width: 0;
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+.c-atlas canvas[data-spot] {
+  cursor: pointer;
+}
+.c-list {
+  flex: 0 0 624px;
+  overflow: auto;
+  padding: 20px 26px;
+}
+.c-list header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+.c-list h2 {
+  font-size: 38px;
+  line-height: 1;
+}
+.c-list header p {
+  margin-top: 6px;
+  font-size: 15px;
+  font-weight: 500;
+}
+.c-list header button {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  background: var(--ink);
+  color: var(--paper);
+}
+.c-list header + div {
+  columns: 3;
+  column-gap: 18px;
+}
+.c-list section {
+  margin-bottom: 13px;
+  break-inside: avoid;
+}
+.c-list h3 {
+  margin-bottom: 3px;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.c-list section button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: calc(100% + 14px);
+  margin-inline: -7px;
+  padding: 3px 7px;
+  border-radius: 8px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.25;
+  text-align: left;
+}
+.c-list section button::before {
+  content: '';
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+}
+.c-list section button[data-seen]::before {
+  background: #ffc21f;
+}
+.c-list section button:hover:enabled,
+.c-list section button[data-on]:enabled {
+  background: #ffe3b8;
+}
+.c-list section button:disabled {
+  opacity: 0.55;
+}
+@media (max-width: 1240px) {
+  .c-list {
+    flex-basis: 440px;
+  }
+  .c-list header + div {
+    columns: 2;
+  }
+}
+@media (max-width: 1000px) {
+  .c-atlas > div {
+    display: block;
+    width: min(620px, 100%);
+    overflow: auto;
+  }
+  .c-atlas canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .c-list {
+    overflow: visible;
+    padding: 18px 20px;
+  }
+  .c-list section button {
+    min-height: 40px;
+    font-size: 15.5px;
+  }
+}
+@media (max-width: 480px) {
+  .c-list header + div {
+    columns: 1;
+  }
 }
 
 .c-fares {

@@ -112,18 +112,20 @@ export function painted(more?: (s: THREE.WebGLProgramParametersWithUniforms) => 
 }
 
 /** Mixes in the same picture at two larger sizes, so the eye never finds the repeat. */
-function roam(m: THREE.MeshStandardMaterial, k: number) {
+function roam<M extends THREE.Material>(m: M, k: number, bright = 1) {
   m.onBeforeCompile = (s) => {
+    // smooth patches only shine once the rain has lowered the roughness of the whole road
+    s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = max(roughnessFactor, roughness * roughness * .8);')
     s.fragmentShader = s.fragmentShader.replace(
       '#include <map_fragment>',
       `vec3 near = texture2D(map, vMapUv).rgb, wide = texture2D(map, vMapUv.yx * .137 + .31).rgb, far = texture2D(map, vMapUv * .031 + .7).rgb;
        vec3 flatc = texture2D(map, vMapUv, 12.).rgb + .001;
        // from high up the fine grain would only show as a grid
        near = mix(near, flatc, smoothstep(50., 210., length(vViewPosition)));
-       diffuseColor.rgb *= mix(near, flatc, ${(k * 0.25).toFixed(2)}) * mix(vec3(1.), wide * far / (flatc * flatc), ${(k * 0.8).toFixed(2)}) * ${(1 + k * 0.5).toFixed(2)};`,
+       diffuseColor.rgb *= mix(near, flatc, ${(k * 0.25).toFixed(2)}) * mix(vec3(1.), wide * far / (flatc * flatc), ${(k * 0.8).toFixed(2)}) * ${((1 + k * 0.5) * bright).toFixed(2)};`,
     )
   }
-  m.customProgramCacheKey = () => `roam${k}`
+  m.customProgramCacheKey = () => `roam${k} ${bright}`
   return m
 }
 
@@ -131,7 +133,7 @@ const FILES = {
   ground: ['asphalt_c', 'asphalt_n', 'asphalt_r', 'grass_c', 'plaster_c', 'plaster_n', 'leaf'],
   city: ['paving_c', 'paving_n', 'water_n', 'frond', 'shops_c', 'shops_e', ...['a', 'b', 'c'].flatMap((s) => ['c', 'e', 'r', 'n'].map((k) => `face_${s}_${k}`))],
 }
-export type Surface = 'paint' | 'sand' | 'boards' | 'fence' | 'asphalt' | 'paving' | 'plaster' | 'grass' | 'leaf' | 'frond' | 'faceA' | 'faceB' | 'faceC' | 'shops'
+export type Surface = 'paint' | 'signs' | 'canopy' | 'sand' | 'boards' | 'fence' | 'asphalt' | 'paving' | 'plaster' | 'grass' | 'leaf' | 'frond' | 'faceA' | 'faceB' | 'faceC' | 'glass' | 'shops'
 
 export class Look {
   readonly m = {} as Record<Surface, THREE.MeshStandardMaterial>
@@ -179,13 +181,18 @@ export class Look {
         ...more,
       })
     }
+    // things with no shine at all, which cost a good deal less to draw
+    const soft = (map: THREE.Texture, more: THREE.MeshLambertMaterialParameters = {}) => new THREE.MeshLambertMaterial({ vertexColors: true, map, ...more }) as unknown as THREE.MeshStandardMaterial
     m.paint = painted()
     m.asphalt = roam(make('asphalt', 9, 0.7), 0.35)
-    m.grass = roam(make('grass', 9, 0), 1)
+    t.grass_c.repeat.setScalar(1 / 9)
+    m.grass = roam(soft(t.grass_c), 1, 1.16)
+    // the same green, for treetops and hedges, which throw shadows
+    m.canopy = roam(soft(t.grass_c), 0.6, 1.12)
     m.plaster = make('plaster', 7, 0.5)
-    m.sand = roam(make('plaster', 7, 0.5), 0.9)
+    m.sand = roam(soft(t.plaster_c, { normalMap: t.plaster_n, normalScale: new THREE.Vector2(0.5, 0.5) }), 0.9)
     const foliage = (map: THREE.Texture) => {
-      const f = new THREE.MeshStandardMaterial({ vertexColors: true, map, alphaTest: 0.3, side: THREE.DoubleSide, roughness: 0.75 })
+      const f = soft(map, { alphaTest: 0.3, side: THREE.DoubleSide })
       // leaves are lit by where they sit on the tree, not by which way each card happens to face
       f.onBeforeCompile = (s) => {
         s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace(/gl_FrontFacing \? 1\.0 : - 1\.0/, '1.0'))
@@ -203,6 +210,12 @@ export class Look {
     m.faceA = face('a', 1.5)
     m.faceB = face('b', 1.6)
     m.faceC = face('c', 1.3, { envMapIntensity: 2.4 })
+    // whole buildings of it: the sky in every pane, and the curtains only faintly behind
+    m.glass = face('c', 1.3, { metalness: 0.72, envMapIntensity: 1.5 })
+    m.glass.onBeforeCompile = (s) => {
+      s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `vec3 pane = texture2D(map, vMapUv).rgb;
+        diffuseColor.rgb *= vec3(.36, .50, .62) * (.62 + dot(pane, vec3(.5, .7, 1.1)) * 1.5);`)
+    }
     m.shops = make('shops', 1, 0, { emissive: '#ffffff', emissiveMap: t.shops_e, emissiveIntensity: 1.2, roughness: 0.6 })
   }
 

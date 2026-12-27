@@ -1,4 +1,4 @@
-import { busy } from './city'
+import { busy, east, lift, west } from './land'
 import * as C from './city'
 import { NODES, PATH, ROAD, stand, taken, under, WALL, type Node, type Step } from './ground'
 import { stride, type Act } from './acts'
@@ -24,11 +24,15 @@ export interface Seat extends C.P {
   who: Person | null
   /** Nobody else may take it. */
   own?: boolean
+  /** How high the ground is here, or the platform. */
+  base?: number
 }
 type Mode = 'walk' | 'wait' | 'cross' | 'seek' | 'rest' | 'chat' | 'flee' | 'shock' | 'hail' | 'board' | 'thank' | 'cue' | 'away'
 export interface Person extends Walker {
   /** The player, on foot: nobody moves this one but them. */
   self?: boolean
+  /** Indoors, so no umbrella. */
+  roof?: boolean
   id: number
   a: number
   y: number
@@ -78,9 +82,25 @@ export interface Person extends Walker {
 const GRUMBLES = ['Arre bhai!', 'Dekh ke chalo!', 'Aaram se!', 'Kya kar raha hai?', 'Slow down, yaar!', 'Baap re!']
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 const BEAT = 0.28
+/** Clear of the sea? */
+const dry = (x: number, z: number) => (z < C.NORTH ? x > west(z) + 1 && x < east(z) - 1 : x > C.coast(z) + 0.1)
+
+/** Nobody further off than this can be seen, so they wait until the player comes back. */
+const AWAKE = 268
+/** How far from the player people turn up. */
+const NEAR = 125
 
 export class Crowd {
   readonly people: Person[] = []
+  /** Whoever is near enough to matter, looked up again a few times a second. */
+  readonly awake: Person[] = []
+  /** Everybody who does not have a place of their own to keep. */
+  private movers: Person[] = []
+  private close: Node[] = []
+  private woke = { x: 1e9, z: 1e9 }
+  /** How many people there is room for around the player, and how many are out. */
+  private room = 200
+  private out = 0
   readonly seats: Seat[] = []
   /** Is this spot out of the player's sight? */
   hidden: (x: number, z: number) => boolean = () => true
@@ -100,6 +120,42 @@ export class Crowd {
       if (i % 5 === 1 && i > 5 && p.body !== DOG && this.people[p.id - 1].mode === 'walk' && this.people[p.id - 1].body !== DOG) this.pair(p, this.people[p.id - 1])
       else this.drop(p, () => true, i % 3 > 0)
     }
+  }
+
+  private wake() {
+    const { eye, awake, movers, close } = this
+    Object.assign(this.woke, { x: eye.x, z: eye.z })
+    awake.length = movers.length = close.length = this.out = 0
+    for (const p of this.people) {
+      if (!p.seat?.own) {
+        movers.push(p)
+        if (p.mode !== 'away' && Math.abs(p.x - eye.x) < AWAKE && Math.abs(p.z - eye.z) < AWAKE) this.out++
+      }
+      if (Math.abs(p.x - eye.x) < AWAKE && Math.abs(p.z - eye.z) < AWAKE) awake.push(p)
+    }
+    let room = 0
+    for (const n of NODES) {
+      if (Math.abs(n.x - eye.x) > NEAR || Math.abs(n.z - eye.z) > NEAR) continue
+      close.push(n)
+      room += busy(n.x, n.z) * 1.25
+    }
+    // up north there are plenty who live and work where they are
+    this.room = Math.round(clamp(room, 0, eye.z < C.NORTH ? 120 : 200))
+  }
+  /** Somebody has just turned up from far away. */
+  private rouse(p: Person) {
+    this.out++
+    if (!this.awake.includes(p)) this.awake.push(p)
+  }
+  /** There are enough people about: this one goes home. */
+  private leave(p: Person) {
+    if (p.mode === 'away') return
+    this.rise(p)
+    Object.assign(p, { seat: null, pal: null, rig: null, look: null, mode: 'away' })
+  }
+  /** Is somebody already standing here? */
+  private full(x: number, z: number, room: number, p: Person, q?: Person) {
+    return this.movers.some((o) => o !== p && o !== q && o.mode !== 'away' && Math.abs(o.x - x) < room && Math.abs(o.z - z) < room)
   }
 
   /* ---------- places to be ---------- */
@@ -182,10 +238,10 @@ export class Crowd {
   }
 
   /** Somebody whose job is to stay put. */
-  keeper(x: number, z: number, a: number, act: Act, body: number) {
-    const s = this.seat(x, z, a, act)
-    s.own = true
+  keeper(x: number, z: number, a: number, act: Act, body: number, high = 0, base = 0) {
+    const s: Seat = { x, z, a, act, high, circle: null, who: null, own: true, base }
     const p = this.person(body)
+    p.y = p.was.y = base + 0.11
     this.sit(p, s)
     p.left = 1e9
     return p
@@ -240,18 +296,21 @@ export class Crowd {
         if (s.who || s.own || !this.suits(p, s) || !ok(s.x, s.z) || r() > busy(s.x, s.z)) continue
         leave()
         this.sit(p, s)
+        this.rouse(p)
         return true
       }
     }
+    const nodes = this.close.length ? this.close : NODES
     for (let k = 0; k < 40; k++) {
-      const n = NODES[Math.floor(r() * NODES.length)]
+      const n = nodes[Math.floor(r() * nodes.length)]
       const step = n.out[Math.floor(r() * n.out.length)]
       if (step.kerb) continue
       const t = r()
       const [x, z] = [n.x + (step.to.x - n.x) * t + p.ox * 0.4, n.z + (step.to.z - n.z) * t + p.oz * 0.4]
-      if (under(x, z) !== PATH || taken(x, z) || !ok(x, z) || r() > busy(x, z) || this.people.some((q) => q !== p && Math.abs(q.x - x) < 0.7 && Math.abs(q.z - z) < 0.7)) continue
+      if (under(x, z) !== PATH || taken(x, z) || !ok(x, z) || r() > busy(x, z) || this.full(x, z, 0.7, p)) continue
       leave()
-      Object.assign(p, { x, z, mode: 'walk', at: n, a: Math.atan2(step.to.z - n.z, step.to.x - n.x), y: 0.1 })
+      this.rouse(p)
+      Object.assign(p, { x, z, mode: 'walk', at: n, a: Math.atan2(step.to.z - n.z, step.to.x - n.x), y: lift(x, z) + 0.11 })
       Object.assign(p.was, { x, z, a: p.a, y: p.y })
       this.head(p, step)
       return true
@@ -262,7 +321,7 @@ export class Crowd {
   private pair(p: Person, q: Person) {
     const side = this.r() < 0.5 ? -1 : 1
     const [x, z] = [q.x - Math.sin(q.a) * 0.62 * side, q.z + Math.cos(q.a) * 0.62 * side]
-    if (under(x, z) !== PATH || taken(x, z) || this.people.some((o) => o !== p && o !== q && Math.abs(o.x - x) < 0.7 && Math.abs(o.z - z) < 0.7)) return this.drop(p, () => true, false)
+    if (under(x, z) !== PATH || taken(x, z) || this.full(x, z, 0.7, p, q)) return this.drop(p, () => true, false)
     Object.assign(p, { x, z, a: q.a, mode: 'walk', at: q.at, pal: q, bias: side, y: 0.1 })
     Object.assign(p.was, { x, z, a: p.a, y: p.y })
     this.head(p, q.next)
@@ -444,7 +503,7 @@ export class Crowd {
   private shift(p: Person, mx: number, mz: number, loose = false) {
     const here = under(p.x, p.z)
     const flee = p.mode === 'flee'
-    const can = (x: number, z: number) => (((loose || here === WALL) && x > C.coast(z) + 0.1) || this.open(x, z, p.road || here === ROAD, flee || taken(p.x, p.z), flee)) && !this.inWay(p, x, z)
+    const can = (x: number, z: number) => (((loose || here === WALL) && dry(x, z)) || this.open(x, z, p.road || here === ROAD, flee || taken(p.x, p.z), flee)) && !this.inWay(p, x, z)
     if (can(p.x + mx, p.z + mz)) {
       p.x += mx
       p.z += mz
@@ -677,7 +736,7 @@ export class Crowd {
       if (of <= 0 || ol <= 0) return
       const side = Math.sign(l) || p.bias
       const [x, z] = [p.x - s * side * ol, p.z + c * side * ol]
-      if (p.mode !== 'rest' && (this.open(x, z, true, true, true) || under(p.x, p.z) === WALL) && x > C.coast(z) + 0.1 && !this.inWay(p, x, z)) {
+      if (p.mode !== 'rest' && (this.open(x, z, true, true, true) || under(p.x, p.z) === WALL) && dry(x, z) && !this.inWay(p, x, z)) {
         // a quick hop, not a jump cut
         const k = Math.min(1, 0.14 / ol)
         p.x += (x - p.x) * k
@@ -693,7 +752,7 @@ export class Crowd {
 
   /** The player leans on the horn. */
   honk(x: number, z: number, a: number) {
-    for (const p of this.people) {
+    for (const p of this.awake) {
       const [dx, dz] = [p.x - x, p.z - z]
       const d = Math.hypot(dx, dz)
       if (d > 17) continue
@@ -711,7 +770,9 @@ export class Crowd {
   step(dt: number) {
     this.tick++
     this.clock += dt
-    const { people } = this
+    // wherever the player is now, those around them wake up
+    if (this.tick % 20 === 1 || Math.abs(this.eye.x - this.woke.x) + Math.abs(this.eye.z - this.woke.z) > 14) this.wake()
+    const { awake: people, movers } = this
     this.cells.clear()
     for (const p of people) {
       p.was.x = p.x
@@ -742,6 +803,8 @@ export class Crowd {
     this.untangle()
     for (const p of people) {
       if (p.mode === 'away') continue
+      // somebody who keeps still stays as they are
+      if (p.mode === 'rest' && p.v < 0.01 && p.lift <= 0 && p.rise <= 0 && (this.tick + p.id) % 24) continue
       const [mx, mz] = [p.x - p.was.x, p.z - p.was.z]
       const v = Math.hypot(mx, mz) / dt
       p.v += (Math.min(9, v) - p.v) * Math.min(1, dt * 9)
@@ -750,12 +813,12 @@ export class Crowd {
         p.lift = Math.max(0, p.lift + p.rise * dt)
         p.rise = p.lift > 0 ? p.rise - 9.8 * dt : 0
       }
-      const floor = p.mode === 'rest' && p.seat?.high ? 0.1 : p.x < C.coast(p.z) + 0.8 && this.ledge(p.x, p.z) ? 0.72 : under(p.x, p.z) === ROAD ? 0.07 : 0.11
+      const floor = p.z < C.NORTH ? (p.mode === 'rest' && p.seat ? (p.seat.base ?? 0) + 0.11 : lift(p.x, p.z) + (under(p.x, p.z) === ROAD ? 0.07 : 0.11)) : p.mode === 'rest' && p.seat?.high ? 0.1 : p.x < C.coast(p.z) + 0.8 && this.ledge(p.x, p.z) ? 0.72 : under(p.x, p.z) === ROAD ? 0.07 : 0.11
       p.y += (floor - p.y) * Math.min(1, dt * 12)
     }
     this.traffic.walkers = this.onRoad
-    this.recycle(people[this.tick % people.length])
-    this.recycle(people[(this.tick * 7 + 3) % people.length])
+    this.recycle(movers[this.tick % movers.length])
+    this.recycle(movers[(this.tick * 7 + 3) % movers.length])
   }
 
   private live(p: Person, dt: number) {
@@ -1025,15 +1088,16 @@ export class Crowd {
   private alight() {
     for (const g of this.traffic.rigs) {
       if (!g.stop || g.v !== 0 || g.stop.out || (g.ride !== 'share' && g.ride !== 'bus' && g.ride !== 'taxi')) continue
-      if (Math.abs(g.stop.s - g.s) > 0.9 || this.people.some((p) => p.rig === g)) continue
-      const p = this.people.find((q) => q.mode === 'away' && !q.seat) ?? this.people.find((q) => !q.seat && q.body !== DOG && q.mode === 'walk' && Math.hypot(q.x - this.eye.x, q.z - this.eye.z) > 110 && this.hidden(q.x, q.z))
+      if (Math.abs(g.stop.s - g.s) > 0.9 || this.movers.some((p) => p.rig === g)) continue
+      const p = this.movers.find((q) => q.mode === 'away' && !q.seat) ?? this.movers.find((q) => !q.seat && q.body !== DOG && q.mode === 'walk' && Math.hypot(q.x - this.eye.x, q.z - this.eye.z) > 110 && this.hidden(q.x, q.z))
       g.stop.out = true
       if (!p) continue
       const [c, s] = [Math.cos(g.a), Math.sin(g.a)]
       const back = g.ride === 'bus' ? 3.4 : 0.4
       const [x, z] = [g.x + s * (g.wide + 0.4) - c * back, g.z - c * (g.wide + 0.4) - s * back]
-      if (under(x, z) === WALL || this.people.some((q) => q !== p && Math.hypot(q.x - x, q.z - z) < 0.6)) continue
+      if (under(x, z) === WALL || this.full(x, z, 0.6, p)) continue
       this.rise(p)
+      this.rouse(p)
       Object.assign(p, { x, z, a: g.a - Math.PI / 2, y: 0.07, v: 0, vx: 0, vz: 0, pal: null, look: null })
       Object.assign(p.was, { x, z, a: p.a, y: p.y })
       this.resume(p)
@@ -1045,7 +1109,7 @@ export class Crowd {
   private untangle() {
     const set = (p: Person) => p.mode === 'rest' || p.mode === 'away'
     for (let pass = 0; pass < 2; pass++)
-      for (const p of this.people) {
+      for (const p of this.awake) {
         if (set(p)) continue
         this.near(p, (q) => {
           if (q === p || q.mode === 'away' || (!set(q) && q.id < p.id)) return
@@ -1079,10 +1143,18 @@ export class Crowd {
 
   /** The player has turned up somewhere new. */
   gather() {
-    for (const p of this.people) {
-      if (p.seat?.own || p.mode === 'cue') continue
+    this.wake()
+    for (const p of this.movers) {
+      if (p.seat?.own || p.mode === 'cue' || p.mode === 'board') continue
       const d = Math.hypot(p.x - this.eye.x, p.z - this.eye.z)
-      if (d < 115 && Math.hypot(p.x - this.cab.x, p.z - this.cab.z) > 5) continue
+      const near = p.mode !== 'away' && d < 115
+      if (near && this.out <= this.room && Math.hypot(p.x - this.cab.x, p.z - this.cab.z) > 5) continue
+      if (this.out >= this.room) {
+        this.leave(p)
+        if (near) this.out--
+        continue
+      }
+      if (near) this.out--
       this.drop(
         p,
         (x, z) => {
@@ -1099,6 +1171,8 @@ export class Crowd {
     if (p.seat?.own || p.mode === 'cue' || p.mode === 'board') return
     const d = Math.hypot(p.x - this.eye.x, p.z - this.eye.z)
     if (p.mode !== 'away' && (d < 122 || !this.hidden(p.x, p.z))) return
+    if (this.out >= this.room + (p.mode === 'away' ? 0 : 1)) return this.leave(p)
+    if (p.mode !== 'away' && d < AWAKE) this.out--
     this.drop(
       p,
       (x, z) => {

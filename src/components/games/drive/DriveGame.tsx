@@ -1,13 +1,15 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { stops } from '../shared/stops'
 import { Bar, Card, Pedals } from '../shared/Shell'
-import { AREAS } from './north'
-import { AVENUES, coast, DRIVE, EAST, FARES, LINK, NORTH, SOUTH, STREETS, marine, STATION_YARD, LANDMARKS } from './city'
+import { Atlas } from './Atlas'
+import { FARES } from './city'
+import type * as Paper from './map'
 import type { DriveScene, View } from './scene'
 import { Tunes, type Music } from './Tunes'
 
+const Departures = lazy(() => import('./Departures').then((m) => ({ default: m.Departures })))
 const FINISH = 7
 const ALL = FARES.length
 const color = (id: number) => FARES.find((f) => f.id === id)?.color ?? '#ff6f4a'
@@ -15,15 +17,22 @@ const color = (id: number) => FARES.find((f) => f.id === id)?.color ?? '#ff6f4a'
 export default function DriveGame() {
   const canvas = useRef<HTMLCanvasElement>(null)
   const map = useRef<HTMLCanvasElement>(null)
-  const atlas = useRef<HTMLCanvasElement>(null)
+  /** Draws the big map while it is open. */
+  const atlas = useRef<((me: Paper.Me) => void) | null>(null)
+  const [town, setTown] = useState<{ paper: typeof Paper; plan: Paper.Plan; font: string } | null>(null)
+  const [seen, setSeen] = useState<ReadonlySet<string>>(new Set())
   const [open, setOpen] = useState(false)
   const arrow = useRef<HTMLElement>(null)
   const label = useRef<HTMLElement>(null)
+  const turn = useRef<HTMLElement>(null)
   const far = useRef<HTMLElement>(null)
   const speed = useRef<HTMLElement>(null)
   const clock = useRef<HTMLElement>(null)
   const time = useRef<HTMLSpanElement>(null)
   const hop = useRef<HTMLButtonElement>(null)
+  const rail = useRef<HTMLButtonElement>(null)
+  const shade = useRef<HTMLDivElement>(null)
+  const [from, setFrom] = useState('')
   const game = useRef<DriveScene | null>(null)
   const viewRef = useRef<View | null>(null)
   const [view, setView] = useState<View>({ phase: 'intro', done: [], fare: null, card: null, task: '' })
@@ -45,12 +54,13 @@ export default function DriveGame() {
 
   useEffect(() => {
     let dead = false
-    const base = drawMap()
+    let base: HTMLCanvasElement | null = null
+    let found = 0
     const put = (el: HTMLElement | null, text: string) => {
       if (el && el.textContent !== text) el.textContent = text
     }
-    Promise.all([import('./scene'), import('../shared/look').then((m) => m.Look.load(true))])
-      .then(([{ DriveScene }, look]) => {
+    Promise.all([import('./scene'), import('./map'), import('../shared/look').then((m) => m.Look.load(true))])
+      .then(([{ DriveScene }, paper, look]) => {
         if (dead || !canvas.current) return look.dispose()
         const font = getComputedStyle(document.body).getPropertyValue('--font-funnel') || 'sans-serif'
         game.current = new DriveScene(
@@ -68,13 +78,26 @@ export default function DriveGame() {
               sing(!playing.current)
             },
             weather: setRaining,
-            map: () => setOpen((o) => !o),
+            map: () => {
+              setFrom('')
+              setOpen((o) => !o)
+            },
+            dark: (on) => shade.current?.toggleAttribute('data-on', on),
+            trains: (at) => {
+              setOpen(false)
+              setFrom((f) => (f ? '' : at))
+            },
+            built: (plan) => {
+              base = paper.paint(paper.SCALE, plan)
+              setTown({ paper, plan, font })
+            },
             frame: (f) => {
               if (arrow.current) {
                 arrow.current.toggleAttribute('data-off', f.angle === null)
                 arrow.current.style.transform = `rotate(${f.angle ?? 0}rad)`
               }
               put(label.current, f.target)
+              put(turn.current, f.turn)
               put(far.current, f.angle === null ? '' : `${f.far} m`)
               put(speed.current, String(f.speed))
               put(clock.current, f.clock)
@@ -83,8 +106,16 @@ export default function DriveGame() {
                 put(hop.current, f.step)
                 hop.current.hidden = !f.step
               }
-              if (map.current) moveMap(map.current, base, f, viewRef.current)
-              if (atlas.current) drawAtlas(atlas.current, base, f, viewRef.current, font)
+              if (rail.current) {
+                rail.current.hidden = !f.station
+                put(rail.current, f.station === 'mumbai' ? 'Fly to Navi Mumbai' : f.station === 'navi' ? 'Fly to Mumbai' : 'Take a train')
+              }
+              if (map.current && base) paper.corner(map.current, base, f, f.seen, viewRef.current)
+              atlas.current?.(f)
+              if (f.seen.size !== found) {
+                found = f.seen.size
+                setSeen(new Set(f.seen))
+              }
             },
           },
           matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -105,6 +136,8 @@ export default function DriveGame() {
     return () => clearTimeout(t)
   }, [line])
 
+  const shut = useCallback(() => setOpen(false), [])
+  const stay = useCallback(() => setFrom(''), [])
   const { phase, done } = view
   const left = FARES.filter((f) => !done.includes(f.id))
   const card = phase === 'card' ? stops[end ? FINISH : view.card!] : null
@@ -116,7 +149,8 @@ export default function DriveGame() {
 
   return (
     <div className="play">
-      <canvas ref={canvas} aria-label="A small Mumbai, seen from behind a black and yellow taxi" />
+      <canvas ref={canvas} aria-label="Mumbai from Colaba to Bhayandar and Thane, seen from behind a black and yellow taxi" />
+      <div ref={shade} className="c-shade" aria-hidden />
 
       {phase === 'intro' && (
         <div className="p-intro">
@@ -138,7 +172,8 @@ export default function DriveGame() {
                 {state === 'loading' ? 'Opening the roads' : 'Start the meter'}
               </button>
             )}
-            <small>WASD or arrows to drive, Space to drift, F to get out and walk, H to honk, P for the map, M for music, N for the next song, R if you get stuck.</small>
+            <p>Follow the yellow arrows on the road. They always lead to the next stop.</p>
+            <small>WASD or arrows to drive, Space to drift, F to get out and walk, T for a train or a flight, H to honk, P for the map, M for music, N for the next song, R if you get stuck.</small>
           </div>
         </div>
       )}
@@ -153,9 +188,10 @@ export default function DriveGame() {
               </svg>
             </i>
             <p>
-              <b>{view.task || (left.length ? 'Find your next fare' : 'All seven done')}</b>
+              <b>{view.task || (left.length ? `Pick up passenger ${done.length + 1} of ${ALL}` : 'All seven done')}</b>
               <span>
-                <span ref={label} /> <span ref={far} /> <strong ref={clock} />
+                <span ref={label} /> <span ref={far} /> <strong ref={turn} />
+                <em ref={clock} />
               </span>
             </p>
           </div>
@@ -184,11 +220,7 @@ export default function DriveGame() {
               left.length > 0 && (
                 <button
                   type="button"
-                  onClick={() => {
-                    // the same fare the arrow is pointing at
-                    const aim = left.find((f) => stops[f.id].name === label.current?.textContent) ?? left[0]
-                    game.current?.goTo(aim.id)
-                  }}
+                  onClick={() => game.current?.goTo()}
                 >
                   Take me there
                 </button>
@@ -209,11 +241,38 @@ export default function DriveGame() {
             </button>
           </div>
           <canvas ref={map} className="c-map" width={360} height={360} aria-hidden onClick={() => setOpen(true)} />
-          {open && (
-            <button type="button" className="c-atlas" aria-label="Close the map" onClick={() => setOpen(false)}>
-              <canvas ref={atlas} />
-            </button>
+          {open && town && (
+            <Atlas
+              {...town}
+              view={view}
+              seen={seen}
+              draw={atlas}
+              close={shut}
+              visit={(name) => {
+                shut()
+                game.current?.visit(name)
+              }}
+              ride={(id) => {
+                shut()
+                game.current?.goTo(id)
+              }}
+            />
           )}
+          {from && (
+            <Suspense>
+              <Departures
+                from={from}
+                close={stay}
+                go={(to) => {
+                  stay()
+                  game.current?.catchTrain(to)
+                }}
+              />
+            </Suspense>
+          )}
+          <button ref={rail} type="button" className="c-foot c-rail" hidden onClick={() => game.current?.askTrains()}>
+            Take a train
+          </button>
           <button ref={hop} type="button" className="c-foot" hidden onClick={() => game.current?.getOutOrIn()} />
           <p className="c-speed">
             <b ref={speed}>0</b> km/h
@@ -282,148 +341,4 @@ export default function DriveGame() {
       )}
     </div>
   )
-}
-
-const SCALE = 1.4
-const PAD = 130
-/** The map's far corners: the hills to the north and Navi Mumbai to the east. */
-const [TOP, RIGHT] = [-930, 1460]
-const at = (x: number, z: number): [number, number] => [(x + PAD) * SCALE, (z - TOP + 20) * SCALE]
-
-/** The whole city, drawn once. */
-function drawMap() {
-  const cv = document.createElement('canvas')
-  cv.width = (RIGHT + PAD) * SCALE
-  cv.height = (SOUTH - TOP + 40) * SCALE
-  const g = cv.getContext('2d')!
-  g.fillStyle = '#5f6fb5'
-  g.fillRect(0, 0, cv.width, cv.height)
-  g.fillStyle = '#cdb6b6'
-  g.beginPath()
-  for (let z = NORTH; z <= SOUTH; z += 4) g.lineTo(...at(coast(z), z))
-  g.lineTo(...at(EAST, SOUTH))
-  g.lineTo(...at(EAST, NORTH))
-  g.fill()
-  for (const a of AREAS) g.fillRect(...at(a.x1, a.z1), (a.x2 - a.x1) * SCALE, (a.z2 - a.z1) * SCALE)
-  // the airfield and its runway
-  g.fillStyle = '#b9c49a'
-  g.fillRect(...at(12, -898), 156 * SCALE, 446 * SCALE)
-  g.fillStyle = '#3a3247'
-  g.fillRect(...at(30, -896), 32 * SCALE, 442 * SCALE)
-  g.strokeStyle = '#3a3247'
-  g.lineJoin = 'round'
-  const line = (p: { x: number; z: number }[], w: number) => {
-    g.lineWidth = w * SCALE
-    g.beginPath()
-    for (const k of p) g.lineTo(...at(k.x, k.z))
-    g.stroke()
-  }
-  for (const z of STREETS) line([{ x: marine(z), z }, { x: AVENUES[AVENUES.length - 1], z }], 12)
-  for (const x of AVENUES) line([{ x, z: -241 }, { x, z: 211 }], 14)
-  line(DRIVE, 14)
-  line(LINK, 14)
-  // the highway, and the road out to Navi Mumbai
-  line([{ x: 205, z: -896 }, { x: 205, z: -235 }], 30)
-  line([{ x: 205, z: -330 }, { x: 1440, z: -330 }], 20)
-  // the station: two platforms and the lines between them
-  const { FENCE, TRACKS } = STATION_YARD
-  g.fillStyle = '#e9dcc4'
-  g.fillRect(...at(FENCE, -30), (TRACKS[TRACKS.length - 1] - FENCE + 12) * SCALE, 140 * SCALE)
-  g.strokeStyle = '#7a4a36'
-  for (const x of TRACKS) line([{ x, z: NORTH }, { x, z: SOUTH }], 3)
-  g.fillStyle = '#16131c'
-  for (const l of LANDMARKS) {
-    g.beginPath()
-    g.arc(...at(l.x, l.z), 9, 0, 7)
-    g.fill()
-  }
-  return cv
-}
-
-/** The whole town at once, with names on the sights. Gold ones have been visited. */
-function drawAtlas(cv: HTMLCanvasElement, base: HTMLCanvasElement, f: { x: number; z: number; a: number; seen: ReadonlySet<string> }, v: View | null, font: string) {
-  if (cv.width !== base.width) [cv.width, cv.height] = [base.width, base.height]
-  const g = cv.getContext('2d')
-  if (!g) return
-  g.drawImage(base, 0, 0)
-  g.strokeStyle = '#16131c'
-  g.lineWidth = 4
-  const dot = (x: number, z: number, r: number, color: string) => {
-    g.fillStyle = color
-    g.beginPath()
-    g.arc(...at(x, z), r, 0, 7)
-    g.fill()
-    g.stroke()
-  }
-  if (!v?.fare) for (const k of FARES) if (!v?.done.includes(k.id)) dot(k.at.x, k.at.z, 9, k.color)
-  g.font = `700 32px ${font}, sans-serif`
-  g.textAlign = 'center'
-  g.textBaseline = 'middle'
-  for (const l of LANDMARKS) {
-    const got = f.seen.has(l.name)
-    dot(l.x, l.z, 11, got ? '#ffc21f' : '#fff5e2')
-    const [x, y] = at(l.x, l.z)
-    const wide = g.measureText(l.name).width + 18
-    // two names are moved aside where the sights crowd round the Gateway
-    const aside = l.name === 'Gateway of India' ? -125 : l.name === 'Taj Mahal Palace' ? 90 : 0
-    const top = l.name === 'Ganpati pandal' ? y + 16 : y - 54
-    const left = Math.max(4, Math.min(cv.width - wide - 4, x + aside - wide / 2))
-    g.fillStyle = got ? '#ffc21f' : '#16131c'
-    g.beginPath()
-    g.roundRect(left, top, wide, 39, 10)
-    g.fill()
-    g.fillStyle = got ? '#16131c' : '#fff5e2'
-    g.fillText(l.name, left + wide / 2, top + 21)
-  }
-  g.save()
-  g.translate(...at(f.x, f.z))
-  g.rotate(f.a)
-  g.fillStyle = '#ff4d2e'
-  g.beginPath()
-  g.moveTo(22, 0)
-  g.lineTo(-15, 14)
-  g.lineTo(-8, 0)
-  g.lineTo(-15, -14)
-  g.closePath()
-  g.fill()
-  g.stroke()
-  g.restore()
-}
-
-function moveMap(cv: HTMLCanvasElement, base: HTMLCanvasElement, f: { x: number; z: number; a: number }, v: View | null) {
-  const g = cv.getContext('2d')
-  if (!g) return
-  const half = cv.width / 2
-  const [cx, cz] = at(f.x, f.z)
-  g.fillStyle = '#5f6fb5'
-  g.fillRect(0, 0, cv.width, cv.height)
-  g.drawImage(base, half - cx, half - cz)
-  if (!v?.fare)
-    for (const k of FARES) {
-      if (v?.done.includes(k.id)) continue
-      const [x, z] = at(k.at.x, k.at.z)
-      g.fillStyle = k.color
-      g.strokeStyle = '#16131c'
-      g.lineWidth = 4
-      g.beginPath()
-      // off the edge? show it on the rim
-      g.arc(Math.max(16, Math.min(cv.width - 16, half + x - cx)), Math.max(16, Math.min(cv.width - 16, half + z - cz)), 11, 0, 7)
-      g.fill()
-      g.stroke()
-    }
-  g.save()
-  g.translate(half, half)
-  g.rotate(f.a)
-  g.fillStyle = '#ffc21f'
-  g.strokeStyle = '#16131c'
-  g.lineWidth = 4
-  g.beginPath()
-  g.moveTo(18, 0)
-  g.lineTo(-13, 12)
-  g.lineTo(-7, 0)
-  g.lineTo(-13, -12)
-  g.closePath()
-  g.fill()
-  g.stroke()
-  g.restore()
 }

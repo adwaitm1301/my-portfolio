@@ -246,26 +246,24 @@ export function personShape() {
   return b
 }
 
-/** A coconut palm: leaning trunk, heavy drooping fronds. */
-export function palmShape(seed: number) {
+/** A coconut palm: leaning trunk, heavy drooping fronds. Fewer of them, in fewer pieces, will do from far off. */
+export function palmShape(seed: number, n = 15, seg = 6) {
   const r = rng(seed)
   const b = new Blocks('plaster')
   const tip = new THREE.Vector3(0.9 + r() * 0.8, 8.4, (r() - 0.5) * 0.9)
   const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(), new THREE.Vector3(0.1, 5, 0), tip)
-  b.add(new THREE.TubeGeometry(curve, 10, 0.2, 8), '#8a7762', undefined, (v) => {
+  b.add(new THREE.TubeGeometry(curve, seg > 3 ? 10 : 4, 0.2, seg > 3 ? 8 : 4), '#8a7762', undefined, (v) => {
     const k = 1 - (v.y / 9) * 0.4
     const c = curve.getPoint(Math.min(1, Math.max(0, v.y / 8.4)))
     v.x = c.x + (v.x - c.x) * k
     v.z = c.z + (v.z - c.z) * k
   })
   b.on('frond')
-  const n = 15
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2 * 1.618 * 2 + r() * 0.3
     const lift = 0.9 - (i / n) * 1.25
     const L = 3.7 + r() * 0.9
     const dir = [Math.cos(a), Math.sin(a)]
-    const seg = 6
     const pts = Array.from({ length: seg + 1 }, (_, k) => {
       const t = k / seg
       const out = L * (t - 0.12 * t * t)
@@ -273,7 +271,7 @@ export function palmShape(seed: number) {
     })
     for (let k = 0; k < seg; k++)
       for (const s of [-1, 1]) {
-        const w = 0.95
+        const w = 0.95 * Math.sqrt(15 / n)
         const o = (p: number[]) => [p[0] - dir[1] * s * w, p[1] - 0.42, p[2] + dir[0] * s * w]
         const u = 0.5 + s * 0.5
         const quad = [pts[k], pts[k + 1], o(pts[k + 1]), o(pts[k])]
@@ -284,12 +282,13 @@ export function palmShape(seed: number) {
   return b
 }
 
-/** A broad street tree: real branches under a cloud of leaf cards. */
-export function treeShape(seed: number, cards = 26) {
+/** A broad street tree: real branches under a cloud of leaf cards. A few big cards on a plain trunk will do from far off. */
+export function treeShape(seed: number, cards = 26, big = 1) {
   const r = rng(seed)
   const b = new Blocks('plaster')
-  b.add(new THREE.CylinderGeometry(0.13, 0.22, 2.3, 8), '#6b5847', M(0, 1.15, 0))
-  for (let k = 0; k < 4; k++) {
+  const close = big === 1
+  b.add(new THREE.CylinderGeometry(0.13, 0.22, close ? 2.3 : 3.4, close ? 8 : 4), '#6b5847', M(0, close ? 1.15 : 1.7, 0))
+  for (let k = 0; k < (close ? 4 : 0); k++) {
     const a = k * 1.6 + r()
     b.add(new THREE.CylinderGeometry(0.05, 0.1, 1.7, 6), '#6b5847', M(Math.cos(a) * 0.5, 2.8, Math.sin(a) * 0.5, Math.sin(a) * 0.62, 0, -Math.cos(a) * 0.62))
   }
@@ -300,7 +299,7 @@ export function treeShape(seed: number, cards = 26) {
     const t = Math.acos(1 - 1.55 * ((i + 0.5) / cards))
     const a = i * 2.4 + r() * 0.5
     const d = 0.75 + r() * 0.65
-    const g = new THREE.PlaneGeometry(2.5 + r() * 0.7, 2.5 + r() * 0.7)
+    const g = new THREE.PlaneGeometry((2.5 + r() * 0.7) * big, (2.5 + r() * 0.7) * big)
     g.applyMatrix4(M(Math.sin(t) * Math.cos(a) * d * 1.25, 3.9 + Math.cos(t) * d, Math.sin(t) * Math.sin(a) * d * 1.25, r() * 3, r() * 3, r() * 3))
     const p = g.getAttribute('position')
     const q = g.getAttribute('normal')
