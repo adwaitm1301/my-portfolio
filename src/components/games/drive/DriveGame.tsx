@@ -111,7 +111,7 @@ export default function DriveGame() {
 
       {phase === 'drive' && (
         <>
-          <Bar here="/journey/drive" />
+          <Bar here="/journey/drive" quiet />
           <div className="c-goal">
             <i ref={arrow} aria-hidden>
               <svg viewBox="0 0 24 24" width="30" height="30">
@@ -132,8 +132,15 @@ export default function DriveGame() {
               </button>
             ) : (
               left.length > 0 && (
-                <button type="button" onClick={() => game.current?.goTo(left[0].id)}>
-                  Take me to {stops[left[0].id].name}
+                <button
+                  type="button"
+                  onClick={() => {
+                    // the same fare the arrow is pointing at
+                    const aim = left.find((f) => stops[f.id].name === label.current?.textContent) ?? left[0]
+                    game.current?.goTo(aim.id)
+                  }}
+                >
+                  Take me there
                 </button>
               )
             )}

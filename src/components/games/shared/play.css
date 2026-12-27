@@ -267,33 +267,42 @@
 }
 
 /* ---------- touch pedals ---------- */
+/* Some laptops report themselves as touch-only, so a big screen gets these only once it is actually touched. */
 .p-pedals {
+  position: absolute;
+  right: 14px;
+  bottom: 18px;
+  left: 14px;
+  display: none;
+  gap: 10px;
+  pointer-events: none;
+}
+.p-pedals button {
+  width: 76px;
+  height: 76px;
+  border-radius: 20px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 15px;
+  touch-action: none;
+  pointer-events: auto;
+}
+.p-pedals button:active {
+  background: var(--hot);
+  color: var(--ink);
+}
+.p-pedals [data-k='brake'] {
+  margin-left: auto;
+}
+.play[data-touch] .p-pedals {
+  display: flex;
+}
+.play[data-touch] .p-hint {
   display: none;
 }
-@media (pointer: coarse), (max-width: 759px) {
+@media (max-width: 759px), (pointer: coarse) and (max-width: 1100px), (pointer: coarse) and (max-height: 540px) {
   .p-pedals {
-    position: absolute;
-    right: 14px;
-    bottom: 18px;
-    left: 14px;
     display: flex;
-    gap: 10px;
-  }
-  .p-pedals button {
-    width: 76px;
-    height: 76px;
-    border-radius: 20px;
-    background: var(--ink);
-    color: var(--paper);
-    font-size: 15px;
-    touch-action: none;
-  }
-  .p-pedals button:active {
-    background: var(--hot);
-    color: var(--ink);
-  }
-  .p-pedals [data-k='brake'] {
-    margin-left: auto;
   }
   .p-hint {
     display: none;
@@ -557,11 +566,25 @@
     opacity 0.2s ease,
     transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
+@media (min-width: 1101px) {
+  .play[data-touch] > canvas.c-map {
+    bottom: 108px;
+  }
+  .play[data-touch] .c-speed {
+    bottom: 108px;
+  }
+  .play[data-touch] .c-fares {
+    bottom: 108px;
+  }
+  .play[data-touch] .c-says {
+    bottom: 176px;
+  }
+}
 .c-says[data-on] {
   opacity: 1;
   transform: translate(-50%, 0);
 }
-@media (pointer: coarse), (max-width: 759px) {
+@media (max-width: 759px), (pointer: coarse) and (max-width: 1100px), (pointer: coarse) and (max-height: 540px) {
   .c-goal {
     top: 100px;
     padding: 9px 16px 10px 12px;

@@ -399,9 +399,11 @@ export class Cast {
     const z = g.was.z + (g.z - g.was.z) * mix
     const d = Math.hypot(x - eye.x, z - eye.z)
     if (d > 330 || !this.visible(x, 1.4, z, g.long + 2.6)) return
-    const a = g.was.a + wrap(g.a - g.was.a) * mix
     const shape = LOOKS[g.ride]
     const thin = shape === 'scooter' || shape === 'bike' || shape === 'cycle'
+    // right up against the lens it would only be a wall in front of the taxi
+    if (d < (thin ? 5.5 : 4.8)) return
+    const a = g.was.a + wrap(g.a - g.was.a) * mix
     const l = this.look(g, RIDER, Math.floor(g.tone * 1e6))
     const fresh = this.frame - l.seen > 1
     l.seen = this.frame
