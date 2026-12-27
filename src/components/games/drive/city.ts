@@ -113,7 +113,7 @@ export const LANDMARKS = [
   { name: 'Chhatrapati Shivaji Terminus', x: 178, z: -200, near: 34 },
   { name: 'Rajabai Clock Tower', x: 110, z: 67, near: 30 },
   { name: 'Wankhede Stadium', x: 238, z: -42, near: 38 },
-  { name: 'Haji Ali', x: -6, z: 132, near: 26 },
+  { name: 'Haji Ali', x: -6, z: 132, near: 32 },
   { name: 'Ganpati pandal', x: 160, z: 192, near: 20 },
   { name: 'Kinara Road station', x: 282, z: 40, near: 30 },
 ]

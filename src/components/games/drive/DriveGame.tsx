@@ -14,6 +14,8 @@ const color = (id: number) => FARES.find((f) => f.id === id)?.color ?? '#ff6f4a'
 export default function DriveGame() {
   const canvas = useRef<HTMLCanvasElement>(null)
   const map = useRef<HTMLCanvasElement>(null)
+  const atlas = useRef<HTMLCanvasElement>(null)
+  const [open, setOpen] = useState(false)
   const arrow = useRef<HTMLElement>(null)
   const label = useRef<HTMLElement>(null)
   const far = useRef<HTMLElement>(null)
@@ -64,6 +66,7 @@ export default function DriveGame() {
               sing(!playing.current)
             },
             weather: setRaining,
+            map: () => setOpen((o) => !o),
             frame: (f) => {
               if (arrow.current) {
                 arrow.current.toggleAttribute('data-off', f.angle === null)
@@ -75,6 +78,7 @@ export default function DriveGame() {
               put(clock.current, f.clock)
               put(time.current, f.time)
               if (map.current) moveMap(map.current, base, f, viewRef.current)
+              if (atlas.current) drawAtlas(atlas.current, base, f, viewRef.current, font)
             },
           },
           matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -128,7 +132,7 @@ export default function DriveGame() {
                 {state === 'loading' ? 'Opening the roads' : 'Start the meter'}
               </button>
             )}
-            <small>WASD or arrows to drive, Space to drift, H to honk, M for music, N for the next song, R if you get stuck.</small>
+            <small>WASD or arrows to drive, Space to drift, H to honk, P for the map, M for music, N for the next song, R if you get stuck.</small>
           </div>
         </div>
       )}
@@ -198,7 +202,12 @@ export default function DriveGame() {
               {muted ? 'Sound off' : 'Sound on'}
             </button>
           </div>
-          <canvas ref={map} className="c-map" width={360} height={360} aria-hidden />
+          <canvas ref={map} className="c-map" width={360} height={360} aria-hidden onClick={() => setOpen(true)} />
+          {open && (
+            <button type="button" className="c-atlas" aria-label="Close the map" onClick={() => setOpen(false)}>
+              <canvas ref={atlas} />
+            </button>
+          )}
           <p className="c-speed">
             <b ref={speed}>0</b> km/h
           </p>
@@ -311,6 +320,56 @@ function drawMap() {
     g.fill()
   }
   return cv
+}
+
+/** The whole town at once, with names on the sights. Gold ones have been visited. */
+function drawAtlas(cv: HTMLCanvasElement, base: HTMLCanvasElement, f: { x: number; z: number; a: number; seen: ReadonlySet<string> }, v: View | null, font: string) {
+  if (cv.width !== base.width) [cv.width, cv.height] = [base.width, base.height]
+  const g = cv.getContext('2d')
+  if (!g) return
+  g.drawImage(base, 0, 0)
+  g.strokeStyle = '#16131c'
+  g.lineWidth = 4
+  const dot = (x: number, z: number, r: number, color: string) => {
+    g.fillStyle = color
+    g.beginPath()
+    g.arc(...at(x, z), r, 0, 7)
+    g.fill()
+    g.stroke()
+  }
+  if (!v?.fare) for (const k of FARES) if (!v?.done.includes(k.id)) dot(k.at.x, k.at.z, 9, k.color)
+  g.font = `600 19px ${font}, sans-serif`
+  g.textAlign = 'center'
+  g.textBaseline = 'middle'
+  for (const l of LANDMARKS) {
+    const got = f.seen.has(l.name)
+    dot(l.x, l.z, 11, got ? '#ffc21f' : '#fff5e2')
+    const [x, y] = at(l.x, l.z)
+    const wide = g.measureText(l.name).width + 16
+    // two names are moved aside where the sights crowd round the Gateway
+    const aside = l.name === 'Gateway of India' ? -56 : 0
+    const top = l.name === 'Ganpati pandal' ? y + 16 : y - 42
+    const left = Math.max(4, Math.min(cv.width - wide - 4, x + aside - wide / 2))
+    g.fillStyle = got ? '#ffc21f' : '#16131c'
+    g.beginPath()
+    g.roundRect(left, top, wide, 27, 8)
+    g.fill()
+    g.fillStyle = got ? '#16131c' : '#fff5e2'
+    g.fillText(l.name, left + wide / 2, top + 14)
+  }
+  g.save()
+  g.translate(...at(f.x, f.z))
+  g.rotate(f.a)
+  g.fillStyle = '#ff4d2e'
+  g.beginPath()
+  g.moveTo(22, 0)
+  g.lineTo(-15, 14)
+  g.lineTo(-8, 0)
+  g.lineTo(-15, -14)
+  g.closePath()
+  g.fill()
+  g.stroke()
+  g.restore()
 }
 
 function moveMap(cv: HTMLCanvasElement, base: HTMLCanvasElement, f: { x: number; z: number; a: number }, v: View | null) {

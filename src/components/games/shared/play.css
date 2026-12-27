@@ -363,6 +363,28 @@
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+.play > canvas.c-map {
+  cursor: pointer;
+}
+.c-atlas {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  border: 0;
+  background: rgba(22, 19, 28, 0.72);
+  cursor: pointer;
+}
+.c-atlas canvas {
+  max-width: 100%;
+  max-height: 100%;
+  border: 4px solid var(--ink);
+  border-radius: 18px;
+}
+
 .c-fares {
   position: absolute;
   bottom: 24px;

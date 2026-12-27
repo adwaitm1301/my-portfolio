@@ -36,8 +36,9 @@ interface Events {
   view(v: View): void
   say(text: string): void
   music(what: 'toggle' | 'next'): void
+  map(): void
   weather(raining: boolean): void
-  frame(f: { time: string; angle: number | null; far: number; target: string; speed: number; clock: string; x: number; z: number; a: number }): void
+  frame(f: { seen: ReadonlySet<string>; time: string; angle: number | null; far: number; target: string; speed: number; clock: string; x: number; z: number; a: number }): void
 }
 const DT = 1 / 60
 const STILL = { turn: 0, gas: 0, hand: false }
@@ -55,7 +56,7 @@ export class DriveScene extends Stage {
   private festival: Festival
   private neon: (night: number) => void = () => {}
   private muted = false
-  private seen = ''
+  private seen = new Set<string>()
   private sky: Sky
   private station: Station
   private coach!: THREE.BufferGeometry
@@ -213,9 +214,21 @@ export class DriveScene extends Stage {
       if (k === 'KeyR') this.reset()
       if (k === 'KeyM') this.on.music('toggle')
       if (k === 'KeyN') this.on.music('next')
+      if (k === 'KeyP') this.on.map()
     }
     this.arrive()
     this.run()
+    document.addEventListener('visibilitychange', this.away)
+  }
+
+  /** The picture stops by itself in a background tab, so the city's noises should too. */
+  private away = () => {
+    const c = this.sound.context
+    if (!c) return
+    if (document.hidden) {
+      window.speechSynthesis?.cancel()
+      void c.suspend()
+    } else void c.resume()
   }
 
   /* ---------- building the city ---------- */
@@ -895,10 +908,12 @@ export class DriveScene extends Stage {
 
   /** Say what you are looking at, the first time you get close. */
   private sights() {
-    const at = C.LANDMARKS.find((l) => Math.hypot(l.x - this.x, l.z - this.z) < l.near)
-    if (!at || this.seen === at.name) return
-    this.seen = at.name
-    this.on.say(at.name)
+    const at = C.LANDMARKS.find((l) => !this.seen.has(l.name) && Math.hypot(l.x - this.x, l.z - this.z) < l.near)
+    if (!at) return
+    this.seen.add(at.name)
+    const [n, all] = [this.seen.size, C.LANDMARKS.length]
+    this.sound.tone(700, 1050, 0.2, 0.08)
+    this.on.say(n < all ? `${at.name} · ${n} of ${all} sights` : `${at.name}. That’s every sight in town.`)
   }
 
   private jobs() {
@@ -1215,6 +1230,7 @@ export class DriveScene extends Stage {
     if (j?.kind === 'rush') clock = `${Math.ceil(this.timer)} s left`
     if (j?.kind === 'follow') clock = `${Math.max(0, Math.ceil(j.seconds - this.near))} s together to go`
     this.on.frame({
+      seen: this.seen,
       time: this.sky.clock,
       angle: p ? wrap(Math.atan2(p.z - z, p.x - x) - this.yaw) : null,
       far: p ? Math.round(Math.hypot(p.x - x, p.z - z)) : 0,
@@ -1229,6 +1245,7 @@ export class DriveScene extends Stage {
 
   dispose() {
     this.wheel.dispose()
+    document.removeEventListener('visibilitychange', this.away)
     this.around?.dispose()
     this.sound.close()
     this.cast.dispose()
