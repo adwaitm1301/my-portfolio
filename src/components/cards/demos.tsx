@@ -218,24 +218,97 @@ export function LevelDemo() {
   )
 }
 
-/* ---------- AntarYatra: "journey" in four of the languages it supported ---------- */
+/* ---------- Self-Healing NCA: the repo's target flower, with a hand-written rule standing in for the untrained model ---------- */
 
-const JOURNEY = [
-  { t: 'यात्रा', lang: 'hi', name: 'Hindi' },
-  { t: 'பயணம்', lang: 'ta', name: 'Tamil' },
-  { t: 'ప్రయాణం', lang: 'te', name: 'Telugu' },
-  { t: 'যাত্রা', lang: 'bn', name: 'Bengali' },
-]
+const N = 40
+type Ink = [number, number, number]
 
-export function YatraDemo() {
+/** The same flower as `src/utils.py` draws: a stem, a leaf, five petals and a middle. */
+function flower() {
+  const px: (Ink | null)[] = Array(N * N).fill(null)
+  const disc = (cx: number, cy: number, rx: number, ry: number, ink: Ink, a = 0) => {
+    for (let i = 0; i < N * N; i++) {
+      const x = (((i % N) + 0.5) / N) * 2 - 1 - cx
+      const y = ((Math.floor(i / N) + 0.5) / N) * 2 - 1 - cy
+      const u = Math.cos(a) * x + Math.sin(a) * y
+      const v = Math.cos(a) * y - Math.sin(a) * x
+      if ((u / rx) ** 2 + (v / ry) ** 2 <= 1) px[i] = ink
+    }
+  }
+  disc(0, 0.45, 0.07, 0.45, [36, 128, 62])
+  disc(0.27, 0.55, 0.28, 0.12, [36, 128, 62], -0.6)
+  for (let k = 0; k < 5; k++) {
+    const a = -Math.PI / 2 + (k * 2 * Math.PI) / 5
+    disc(0.32 * Math.cos(a), -0.25 + 0.32 * Math.sin(a), 0.3, 0.19, [226, 62, 132], a)
+  }
+  disc(0, -0.25, 0.2, 0.2, [255, 204, 38])
+  return px
+}
+const SEED = N * 24 + N / 2
+
+export function HealDemo() {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const seen = useInView(canvas, { amount: 0.4 })
+  const still = useReducedMotion()
+  const grid = useRef<{ goal: (Ink | null)[]; on: boolean[] } | null>(null)
+  const [hurt, setHurt] = useState(0)
+
+  const paint = () => {
+    const c = canvas.current?.getContext('2d')
+    if (!c || !grid.current) return
+    const { goal, on } = grid.current
+    c.clearRect(0, 0, N, N)
+    goal.forEach((ink, i) => {
+      if (!ink || !on[i]) return
+      c.fillStyle = `rgb(${ink.join(' ')})`
+      c.fillRect(i % N, Math.floor(i / N), 1, 1)
+    })
+  }
+
+  // a gap fills in when a neighbour is alive and its turn comes up, until nothing is missing
+  useEffect(() => {
+    if (!seen) return
+    grid.current ??= { goal: flower(), on: Array(N * N).fill(false) }
+    const { goal, on } = grid.current
+    if (!on.some(Boolean)) on[SEED] = true
+    const t = setInterval(() => {
+      const was = on.slice()
+      let missing = false
+      goal.forEach((ink, i) => {
+        if (!ink || was[i]) return
+        missing = true
+        const near = [i - 1, i + 1, i - N, i + N, i - N - 1, i - N + 1, i + N - 1, i + N + 1].some((j) => was[j])
+        if (still || (near && Math.random() < 0.3)) on[i] = true
+      })
+      paint()
+      if (!missing) clearInterval(t)
+    }, still ? 700 : 70)
+    paint()
+    return () => clearInterval(t)
+  }, [seen, still, hurt])
+
+  const erase = (x: number, y: number, r: number) => {
+    if (!grid.current) return
+    const { on } = grid.current
+    for (let i = 0; i < N * N; i++) if (Math.hypot((i % N) + 0.5 - x, Math.floor(i / N) + 0.5 - y) < r) on[i] = false
+    paint()
+    setHurt((n) => n + 1)
+  }
+  const rub = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const b = e.currentTarget.getBoundingClientRect()
+    erase(((e.clientX - b.left) / b.width) * N, ((e.clientY - b.top) / b.height) * N, 4)
+  }
+
   return (
-    <ul className="d-yatra">
-      {JOURNEY.map((j) => (
-        <li key={j.lang}>
-          <span lang={j.lang}>{j.t}</span>
-          <small>{j.name}</small>
-        </li>
-      ))}
-    </ul>
+    <div className="d-heal">
+      <canvas ref={canvas} width={N} height={N} role="img" aria-label="A pixel flower that grows back when part of it is erased" onPointerDown={rub} onPointerMove={(e) => (e.buttons || e.pointerType === 'mouse') && rub(e)} />
+      <div className="d-foot">
+        <button type="button" className="h-btn h-btn-ink" onClick={() => erase(N * (0.3 + Math.random() * 0.4), N * (0.2 + Math.random() * 0.4), 10)}>
+          Damage it
+        </button>
+        <span>Or rub it out yourself</span>
+      </div>
+      <small>This shows the idea with a simple hand-written rule. It is not the AI model, which has not been trained yet.</small>
+    </div>
   )
 }

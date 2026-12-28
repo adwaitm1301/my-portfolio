@@ -7,7 +7,7 @@ const FAQS: FAQItem[] = [
   {
     question: 'What projects have you shipped?',
     answer:
-      'Argue Back, a Chrome extension that checks AI answers. Cooperation Arena, an experiment on trust written in Java. A website for a coaching business, with a study self test. And AntarYatra, a wellbeing app I built on my own and have since closed. Right now I am working on Loophole Finder, research that finds mistakes when AI turns written rules into computer logic.',
+      'Argue Back, a Chrome extension that checks AI answers. Cooperation Arena, an experiment on trust written in Java. And a website for a coaching business, with a study self test. Right now I am working on two research projects. Loophole Finder finds mistakes when AI turns written rules into computer logic. Self-Healing NCA is a small model meant to grow a picture and repair it when it is damaged. It is still at an early stage and not trained yet.',
   },
   {
     question: 'Can I see your code?',
@@ -22,7 +22,7 @@ const FAQS: FAQItem[] = [
   {
     question: 'What made you interested in ML?',
     answer:
-      'You cannot fool yourself in it. A model either works on data it has never seen or it does not, and the numbers tell you which. Building AntarYatra taught me that the hard part is often not the model itself. It is messy data, fair testing, and making it work for real users.',
+      'You cannot fool yourself in it. A model either works on data it has never seen or it does not, and the numbers tell you which. Building my own projects taught me that the hard part is often not the model itself. It is messy data, fair testing, and making it work for real users.',
   },
   {
     question: 'How do I connect with you?',

@@ -458,9 +458,9 @@ export const FARES: Fare[] = [
   {
     id: 1,
     at: shore(70),
-    color: '#ff8d49',
-    says: 'The wind took five pages of my journal down Marine Drive. Can you help?',
-    task: 'Pick up the journal pages',
+    color: '#c3b1e8',
+    says: 'The wind took all five petals off my flower, down Marine Drive. It can’t grow them back yet. Can you help?',
+    task: 'Pick up the petals',
     job: { kind: 'collect', at: [110, 60, 5, -40, -95].map((z, i) => ({ x: marine(z) + (i % 2 ? 3 : -3), z })) },
   },
   {

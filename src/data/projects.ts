@@ -11,6 +11,15 @@ export const projects: Project[] = [
     status: 'Research, first results',
   },
   {
+    id: 'self-healing-nca',
+    title: 'Self-Healing NCA',
+    description:
+      'A picture where every pixel follows the same tiny AI rule. The goal is to grow a flower from a single pixel and have it repair itself when part of it is erased, repeating a result published in 2020. The model is written and passes its checks. Training comes next, so there are no results yet.',
+    link: 'https://github.com/adwaitm1301/self-healing-nca',
+    tags: ['Python', 'PyTorch', 'Deep learning'],
+    status: 'In progress',
+  },
+  {
     id: 'argue-back',
     title: 'Argue Back',
     description:
@@ -35,13 +44,5 @@ export const projects: Project[] = [
     link: 'https://github.com/adwaitm1301/one-level-up',
     tags: ['Next.js', 'TypeScript', 'Prisma'],
     status: 'Live',
-  },
-  {
-    id: 'antaryatra',
-    title: 'AntarYatra',
-    description:
-      'A journaling and wellbeing app for students that gave them insights into their emotions, in 12+ Indian languages. I designed, built, launched and grew it on my own. It is now closed.',
-    tags: ['Full-Stack', 'Language AI', 'Platform'],
-    status: 'Discontinued',
   },
 ]

@@ -160,7 +160,7 @@ export default function DriveGame() {
           <div>
             <h1>Seven fares before dark</h1>
             <p>
-              Drive a black and yellow taxi around Mumbai. Six passengers are things I built, and each wants a different
+              Drive a black and yellow taxi around Mumbai. Six passengers are my projects and code, and each wants a different
               kind of ride. The seventh has a train to catch.
             </p>
             {state === 'broken' ? (
@@ -320,7 +320,7 @@ export default function DriveGame() {
         <Card key={card.name} color={end ? '#ff6f4a' : color(view.card!)} over={end ? 'Seven out of seven' : 'Fare paid'} title={end ? 'Last stop' : card.title}>
           <p>
             {end
-              ? 'That’s everything I’ve built so far. I graduate in 2029, and I’m looking for research-focused ML internships.'
+              ? 'That’s what I’ve built, and what I’m working on now. I graduate in 2029, and I’m looking for research-focused ML internships.'
               : card.body}
           </p>
           <div className="p-links">

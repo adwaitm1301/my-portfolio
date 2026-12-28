@@ -18,7 +18,7 @@ const ADS: [string, string, string][] = [
   ['DROPOUT PIT CREW', '#274b8c', '#f2c51d'],
   ['1NE LEVEL UP', '#e2632a', '#15131b'],
   ['RANDOM SEED COFFEE', '#3a2219', '#f6dfb8'],
-  ['ANTARYATRA', '#f4efe4', '#b3201a'],
+  ['SELF-HEALING NCA', '#f4efe4', '#b3201a'],
   ['SOFTMAX SUSPENSION', '#0f5b63', '#f4efe4'],
   ['TRAIN  CRASH  REPEAT', '#15131b', '#f4efe4'],
   ['90 NUMBERS, ONE DRIVER', '#d8dde4', '#1c3f78'],

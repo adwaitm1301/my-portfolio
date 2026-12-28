@@ -154,6 +154,8 @@ export class DriveScene extends Stage {
   private rings = new Map<number, THREE.Group>()
   private goal: THREE.Group
   private pages: THREE.Mesh[] = []
+  /** What there is to pick up: petals for the flower, sheets of code for the pull requests. */
+  private finds!: { petal: THREE.BufferGeometry; page: THREE.BufferGeometry }
   private left: C.P[] = []
   private timer = 0
   private near = 0
@@ -276,9 +278,14 @@ export class DriveScene extends Stage {
     const page = new Blocks().finish(0.7, 0, 0.35).box(0, 0, 0, 1.3, 1.8, 0.04, '#fff4dc').finish(0.7)
     for (let k = 0; k < 6; k++) page.box(k % 3 === 2 ? -0.2 : 0, 0.3 + k * 0.2, 0, k % 3 === 2 ? 0.6 : 1, 0.05, 0.06, '#5b5148')
     page.box(0, 1.55, 0, 0.8, 0.12, 0.06, '#c4532c')
-    const shape = page.geometry()
+    const petal = new Blocks().finish(0.6, 0, 0.35).add(new THREE.SphereGeometry(1, 20, 14), (v) => (v.y < 0.3 ? '#ffcc26' : '#e63e84'), new THREE.Matrix4().makeScale(0.85, 0.95, 0.13).setPosition(0, 0.95, 0), (v) => {
+      // narrow where it joined the flower, with a nick at the tip
+      v.x *= 0.22 + 0.78 * Math.min(1, (v.y + 1) / 1.45)
+      if (v.y > 0.7) v.y -= 0.34 * Math.max(0, 1 - Math.abs(v.x) / 0.3)
+    })
+    this.finds = { petal: petal.geometry(), page: page.geometry() }
     for (let i = 0; i < 5; i++) {
-      const m = new THREE.Mesh(shape, look.m.paint)
+      const m = new THREE.Mesh(this.finds.petal, look.m.paint)
       m.visible = false
       m.scale.setScalar(1.3)
       this.scene.add(m)
@@ -1011,6 +1018,7 @@ export class DriveScene extends Stage {
     this.near = 0
     this.timer = j.kind === 'rush' ? j.seconds : 0
     this.left = j.kind === 'collect' ? [...j.at] : []
+    for (const m of this.pages) m.geometry = this.finds[j.kind === 'collect' && j.then ? 'page' : 'petal']
     if (j.kind === 'follow') this.lead()
   }
 
@@ -1253,7 +1261,7 @@ export class DriveScene extends Stage {
     if (j.kind === 'collect') {
       if (!this.pick || !this.left.includes(this.pick)) this.pick = this.left.length ? this.left.reduce((a, b) => (Math.hypot(a.x - this.x, a.z - this.z) < Math.hypot(b.x - this.x, b.z - this.z) ? a : b)) : null
     }
-    if (j.kind === 'collect') return this.pick ? { p: this.pick, name: 'Next one' } : { p: j.then ?? null, name: 'Merge here' }
+    if (j.kind === 'collect') return this.pick ? { p: this.pick, name: 'Next one' } : { p: j.then ?? null, name: j.then ? 'Merge here' : '' }
     if (j.kind === 'rush') return { p: j.to, name: j.name }
     if (j.kind === 'follow') return { p: this.friend, name: 'Green cab' }
     if (j.kind === 'riddle') return { p: j.to, name: j.name }

@@ -461,17 +461,19 @@
   opacity: 1;
 }
 
-.d-yatra {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: clamp(18px, 3vw, 44px) 24px;
+.d-heal canvas {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 340px);
+  aspect-ratio: 1;
+  margin: 0 auto;
+  image-rendering: pixelated;
+  cursor: crosshair;
+  touch-action: pan-y;
 }
-.d-yatra span {
+.d-heal > small {
   display: block;
-  font-size: clamp(30px, 4.3vw, 76px);
-  font-weight: 700;
-  line-height: 1.35;
-  white-space: nowrap;
+  margin-top: 14px;
 }
 
 /* ---------- play ---------- */

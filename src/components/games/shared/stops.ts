@@ -12,9 +12,10 @@ export const stops: Stop[] = [
     body: 'I study computer science at BITS Pilani and build things with machine learning.',
   },
   {
-    name: 'AntarYatra',
-    title: 'AntarYatra',
-    body: 'A journaling and mental wellness platform for students, in 12+ Indian languages. I designed, built and shipped it alone, and it is now discontinued.',
+    name: 'Self-Healing NCA',
+    title: 'Self-Healing NCA',
+    body: 'What I’m working on now. Every pixel follows the same small PyTorch model, with the goal of growing a flower from one pixel and repairing it after damage. The model is written but not trained yet, so there are no results so far.',
+    links: [{ label: 'See the code', href: 'https://github.com/adwaitm1301/self-healing-nca' }],
   },
   {
     name: '1NE Level Up',
