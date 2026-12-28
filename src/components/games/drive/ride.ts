@@ -297,7 +297,9 @@ export class Ride {
     }
     const spots = this.trip!.line.kind === 'local' ? SPOTS : METRO
     this.folk.forEach((p, i) => set(p, spots[i][0], spots[i][1], spots[i][2]))
-    set(this.me, this.u, this.v, this.la)
+    // out over the step, not tucked in behind the door post
+    const over = this.me.act === 'hang' ? this.lean * 0.26 : 0
+    set(this.me, this.u, this.v + Math.sign(this.v) * over, this.la)
     if (!dt || !before) return
     // from one end of a tunnel to the other, or into it: nothing was in between
     if (Math.hypot(before.x - pose.x, before.z - pose.z) > 5 || before.dark !== pose.dark) {
@@ -400,10 +402,13 @@ export class Ride {
     const narrow = camera.aspect < 1
     const mixed = (a: number, b: number) => a + (b - a) * k
     this.me.mode = close && k < 0.5 ? 'away' : 'cue'
-    const eu = mixed(u - cu * back - sv * beside * 0.5, u - cu * (narrow ? 4 : BEHIND))
-    const ev = mixed(Math.max(-1.3, Math.min(1.3, v - sv * back + cu * beside)), side * AWAY)
-    const look = la - Math.sign(cu) * side * k * (narrow ? 0.34 : 0.14)
+    const eu = mixed(u - cu * back - sv * beside * 0.5, u - cu * (narrow ? 3.6 : BEHIND))
+    const ev = mixed(Math.max(-1.3, Math.min(1.3, v - sv * back + cu * beside)), side * (narrow ? 2.2 : AWAY))
+    const look = la - Math.sign(cu) * side * k * (narrow ? 0.23 : 0.14)
     const at = (a: number, b: number): [number, number] => [pose.x + Math.cos(pose.a) * a - Math.sin(pose.a) * b, pose.z + Math.sin(pose.a) * a + Math.cos(pose.a) * b]
+    // nobody's head right up against the lens
+    const spots = trip.line.kind === 'local' ? SPOTS : METRO
+    this.folk.forEach((p, i) => (p.mode = Math.hypot(spots[i][0] - eu, spots[i][1] - ev) < 1.65 ? 'away' : 'rest'))
     const [ex, ez] = at(eu, ev)
     const [tx, tz] = at(eu + Math.cos(look) * 6, ev + Math.sin(look) * 6)
     const rock = this.calm ? 0 : (Math.sin(clock * 9.1) + Math.sin(clock * 5.3)) * 0.006 * Math.min(1, now.speed / 12)

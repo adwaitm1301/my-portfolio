@@ -1585,7 +1585,7 @@ export class DriveScene extends Stage {
       const ax = x + Math.cos(this.yaw) * 7, az = z + Math.sin(this.yaw) * 7
       this.camera.lookAt(ax, 1.35 + L.lift(ax, az), az)
     }
-    const fov = this.ride.trip ? 62 : intro ? 48 : 58 + (this.calm ? 0 : speed * 0.42)
+    const fov = this.ride.trip ? (this.camera.aspect < 1 ? 76 : 62) : intro ? 48 : 58 + (this.calm ? 0 : speed * 0.42)
     this.camera.fov += (fov - this.camera.fov) * Math.min(1, dt * 5)
     this.camera.updateProjectionMatrix()
 
