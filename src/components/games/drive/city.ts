@@ -436,7 +436,7 @@ export const FURNITURE: Box[] = [
 /* ---------- fares: one per project ---------- */
 
 export type Job =
-  | { kind: 'collect'; at: P[]; then?: P }
+  | { kind: 'collect'; what: 'petal' | 'page' | 'bulb'; at: P[]; then?: P }
   | { kind: 'rush'; to: P; seconds: number; name: string; late: string }
   | { kind: 'riddle'; to: P; name: string }
   | { kind: 'follow'; seconds: number }
@@ -461,7 +461,7 @@ export const FARES: Fare[] = [
     color: '#c3b1e8',
     says: 'The wind took all five petals off my flower, down Marine Drive. It can’t grow them back yet. Can you help?',
     task: 'Pick up the petals',
-    job: { kind: 'collect', at: [110, 60, 5, -40, -95].map((z, i) => ({ x: marine(z) + (i % 2 ? 3 : -3), z })) },
+    job: { kind: 'collect', what: 'petal', at: [110, 60, 5, -40, -95].map((z, i) => ({ x: marine(z) + (i % 2 ? 3 : -3), z })) },
   },
   {
     id: 5,
@@ -471,6 +471,7 @@ export const FARES: Fare[] = [
     task: 'Collect the pull requests',
     job: {
       kind: 'collect',
+      what: 'page',
       at: [{ x: 150, z: 18 }, { x: 205, z: 70 }, { x: 178, z: 150 }, { x: 95, z: 118 }],
       then: { x: 91.2, z: 66 },
     },
@@ -498,6 +499,14 @@ export const FARES: Fare[] = [
     says: 'The rule says nobody goes through that gate. It says nothing else.',
     task: 'Get into the yard through the gap in the back wall',
     job: { kind: 'inside', to: { x: 178, z: -97 } },
+  },
+  {
+    id: 9,
+    at: { x: 201.2, z: -98 },
+    color: '#ff9a7d',
+    says: 'I learned every answer by heart and I still don’t get any of it. Keep driving, it will click.',
+    task: 'Pick up the light bulbs',
+    job: { kind: 'collect', what: 'bulb', at: [{ x: 208, z: -140 }, { x: 202, z: -200 }, { x: 208, z: -262 }, { x: 202, z: -330 }] },
   },
   {
     id: 4,

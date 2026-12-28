@@ -20,6 +20,15 @@ export const projects: Project[] = [
     status: 'In progress',
   },
   {
+    id: 'grokking-efficiency',
+    title: 'Grokking Efficiency',
+    description:
+      'Some AI models memorise the answers first and only understand the pattern much later. This is called grokking. I am rebuilding a recent study, on a smaller scale, to see whether it changes how efficiently a model trains. The first run has memorised everything and understood nothing yet. Measuring energy comes next.',
+    link: 'https://github.com/adwaitm1301/grokking-efficiency',
+    tags: ['Python', 'PyTorch', 'Deep learning'],
+    status: 'In progress, first run done',
+  },
+  {
     id: 'argue-back',
     title: 'Argue Back',
     description:

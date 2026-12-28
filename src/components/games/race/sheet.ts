@@ -15,7 +15,7 @@ const ADS: [string, string, string][] = [
   ['ARGUE BACK', '#1f6b4a', '#f4efe4'],
   ['LEARNING RATE FUEL', '#f4efe4', '#0c6b52'],
   ['COOPERATION ARENA', '#e8b51c', '#15131b'],
-  ['DROPOUT PIT CREW', '#274b8c', '#f2c51d'],
+  ['GROKKING EFFICIENCY', '#274b8c', '#f2c51d'],
   ['1NE LEVEL UP', '#e2632a', '#15131b'],
   ['RANDOM SEED COFFEE', '#3a2219', '#f6dfb8'],
   ['SELF-HEALING NCA', '#f4efe4', '#b3201a'],

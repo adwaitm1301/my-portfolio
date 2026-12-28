@@ -312,3 +312,34 @@ export function HealDemo() {
     </div>
   )
 }
+
+/* ---------- Grokking Efficiency: accuracy from the repo's results/baseline_seed0.csv, at step 1 and then every 20 ---------- */
+
+const SEEN = [0.9, 2.5, 1.7, 6.3, 8.9, 13.7, 22.4, 34.8, 48.8, 63, 76.3, 88, 96.2, 99.6, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100]
+const UNSEEN = [0.9, 0.2, 0.4, 0, 0, 0, 0, 0, 0, 0.1, 0.1, 0.2, 0.3, 0.3, 0.4, 0.4, 0.5, 0.6, 0.8, 0.9, 1, 1, 1, 1, 1.1, 1.2]
+const curve = (l: number[]) => l.map((v, i) => `${i ? 'L' : 'M'}${i * 12} ${(104 - v).toFixed(1)}`).join('')
+
+export function GrokDemo() {
+  const ref = useRef<HTMLDivElement>(null)
+  const seen = useInView(ref, { once: true, amount: 0.5 })
+  return (
+    <div ref={ref} className="d-grok" data-on={seen || undefined}>
+      <dl>
+        <div>
+          <dt>Sums it practised</dt>
+          <dd>100%</dd>
+        </div>
+        <div>
+          <dt>Sums it never saw</dt>
+          <dd>1%</dd>
+        </div>
+      </dl>
+      <svg viewBox="0 0 300 108" role="img" aria-label="Accuracy over 500 training steps. On practised sums it climbs to 100 percent. On new sums it stays near 1 percent.">
+        <path d="M0 4H300M0 54H300M0 104H300" stroke="#16131c33" />
+        <path d={curve(SEEN)} className="d-line" pathLength={1} stroke="#16131c" />
+        <path d={curve(UNSEEN)} className="d-line" pathLength={1} stroke="#b3201a" />
+      </svg>
+      <small>Correct answers over 500 training steps, from my first run. Random guessing would also score about 1%.</small>
+    </div>
+  )
+}

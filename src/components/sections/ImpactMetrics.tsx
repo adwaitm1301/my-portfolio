@@ -9,7 +9,7 @@ const metrics = [
   {
     number: '4',
     label: 'Projects Built',
-    context: 'A Chrome extension, a Java experiment on trust, a coaching website, and a tool that finds loopholes in AI-written rules. A fifth is in progress',
+    context: 'A Chrome extension, a Java experiment on trust, a coaching website, and a tool that finds loopholes in AI-written rules. Two more are in progress',
   },
   {
     number: '2029',

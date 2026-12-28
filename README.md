@@ -9,6 +9,7 @@ This is my personal site. Built it to actually show what I've been working on in
 - **1NE Level Up**: a coaching website with a self assessment and report.
 - **Loophole Finder**: finds what AI-written rules allow by mistake, and closes the gap. First results are in.
 - **Self-Healing NCA**: a small PyTorch model meant to grow a picture and repair it after damage. In progress, not trained yet.
+- **Grokking Efficiency**: a smaller rebuild of a study on models that memorise first and understand later. In progress, first run done, energy measurements next.
 
 Plus the pull requests I've had merged into Apache Superset, OpenAI Whisper, ffn and book-to-skill.
 

@@ -1,9 +1,10 @@
 import { Project } from '@/lib/types'
-import { ArenaDemo, ArgueDemo, LevelDemo, HealDemo, LoopholeDemo } from './demos'
+import { ArenaDemo, ArgueDemo, GrokDemo, LevelDemo, HealDemo, LoopholeDemo } from './demos'
 
 const LOOK: Record<string, { bg: string; demo: React.ReactNode }> = {
   'loophole-finder': { bg: '#78c5cf', demo: <LoopholeDemo /> },
   'self-healing-nca': { bg: '#c3b1e8', demo: <HealDemo /> },
+  'grokking-efficiency': { bg: '#ff9a7d', demo: <GrokDemo /> },
   'argue-back': { bg: '#f3cd52', demo: <ArgueDemo /> },
   'cooperation-arena': { bg: '#c5d67c', demo: <ArenaDemo /> },
   'one-level-up': { bg: '#ffb040', demo: <LevelDemo /> },

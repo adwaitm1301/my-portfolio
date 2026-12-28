@@ -71,4 +71,10 @@ export const stops: Stop[] = [
       { label: 'GitHub', href: 'https://github.com/adwaitm1301' },
     ],
   },
+  {
+    name: 'Grokking Efficiency',
+    title: 'Grokking Efficiency',
+    body: 'Some models memorise first and understand much later, which is called grokking. I’m rebuilding a study of whether that changes how efficiently they train. My first run gets every practised sum right and about 1% of new ones. Measuring energy comes next.',
+    links: [{ label: 'See the code', href: 'https://github.com/adwaitm1301/grokking-efficiency' }],
+  },
 ]

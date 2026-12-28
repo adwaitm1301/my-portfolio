@@ -79,7 +79,7 @@ const [FAR, MID, CLOSE] = PHONE ? [480, 150, 80] : [1100, 270, 140]
 const palms = (seed: number) => [{ shape: palmShape(seed), reach: 75 }, { shape: palmShape(seed, 9, 2), reach: 520 }]
 const trees = (seed: number) => [{ shape: treeShape(seed), reach: 60 }, { shape: treeShape(seed, 11, 1.45), reach: 210 }, { shape: treeShape(seed, 5, 2), reach: 650 }]
 /** Who is waiting at which stop. */
-const WAITING: Record<number, number> = { 1: GIRL, 5: LAD, 2: STUDENT, 6: CLERK, 3: UNCLE, 4: AUNTY, 8: TIFFIN }
+const WAITING: Record<number, number> = { 1: GIRL, 5: LAD, 2: STUDENT, 6: CLERK, 3: UNCLE, 4: AUNTY, 8: TIFFIN, 9: LAD }
 
 export class DriveScene extends Stage {
   readonly wheel = new Wheel()
@@ -154,8 +154,8 @@ export class DriveScene extends Stage {
   private rings = new Map<number, THREE.Group>()
   private goal: THREE.Group
   private pages: THREE.Mesh[] = []
-  /** What there is to pick up: petals for the flower, sheets of code for the pull requests. */
-  private finds!: { petal: THREE.BufferGeometry; page: THREE.BufferGeometry }
+  /** What there is to pick up. */
+  private finds!: Record<Extract<C.Job, { kind: 'collect' }>['what'], THREE.BufferGeometry>
   private left: C.P[] = []
   private timer = 0
   private near = 0
@@ -283,7 +283,14 @@ export class DriveScene extends Stage {
       v.x *= 0.22 + 0.78 * Math.min(1, (v.y + 1) / 1.45)
       if (v.y > 0.7) v.y -= 0.34 * Math.max(0, 1 - Math.abs(v.x) / 0.3)
     })
-    this.finds = { petal: petal.geometry(), page: page.geometry() }
+    const bulb = new Blocks()
+      .finish(0.35, 0, 0.8)
+      .add(new THREE.LatheGeometry([[0.27, 0.56], [0.29, 0.7], [0.38, 0.88], [0.54, 1.1], [0.64, 1.36], [0.62, 1.6], [0.48, 1.84], [0.26, 1.98], [0, 2.02]].map(([x, y]) => new THREE.Vector2(x, y)), 20), '#ffd84a')
+      .finish(0.4, 0.6)
+      .add(new THREE.CylinderGeometry(0.1, 0.06, 0.1, 12), '#2b2a30', new THREE.Matrix4().makeTranslation(0, 0.05, 0))
+    // the screw thread
+    for (let k = 0; k < 6; k++) bulb.add(new THREE.CylinderGeometry(k % 2 ? 0.24 : 0.29, k % 2 ? 0.24 : 0.29, 0.08, 14), k % 2 ? '#6d7078' : '#b4b8c0', new THREE.Matrix4().makeTranslation(0, 0.14 + k * 0.08, 0))
+    this.finds = { petal: petal.geometry(), page: page.geometry(), bulb: bulb.geometry() }
     for (let i = 0; i < 5; i++) {
       const m = new THREE.Mesh(this.finds.petal, look.m.paint)
       m.visible = false
@@ -1018,7 +1025,7 @@ export class DriveScene extends Stage {
     this.near = 0
     this.timer = j.kind === 'rush' ? j.seconds : 0
     this.left = j.kind === 'collect' ? [...j.at] : []
-    for (const m of this.pages) m.geometry = this.finds[j.kind === 'collect' && j.then ? 'page' : 'petal']
+    if (j.kind === 'collect') for (const m of this.pages) m.geometry = this.finds[j.what]
     if (j.kind === 'follow') this.lead()
   }
 

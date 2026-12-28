@@ -7,7 +7,7 @@ const FAQS: FAQItem[] = [
   {
     question: 'What projects have you shipped?',
     answer:
-      'Argue Back, a Chrome extension that checks AI answers. Cooperation Arena, an experiment on trust written in Java. And a website for a coaching business, with a study self test. Right now I am working on two research projects. Loophole Finder finds mistakes when AI turns written rules into computer logic. Self-Healing NCA is a small model meant to grow a picture and repair it when it is damaged. It is still at an early stage and not trained yet.',
+      'Argue Back, a Chrome extension that checks AI answers. Cooperation Arena, an experiment on trust written in Java. And a website for a coaching business, with a study self test. Right now I am working on three research projects. Loophole Finder finds mistakes when AI turns written rules into computer logic. Self-Healing NCA is a small model meant to grow a picture and repair it when it is damaged, and it is not trained yet. Grokking Efficiency looks at models that memorise first and understand later. Its first training run is done.',
   },
   {
     question: 'Can I see your code?',

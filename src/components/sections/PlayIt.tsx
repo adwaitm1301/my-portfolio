@@ -7,7 +7,7 @@ const GAMES = [
     size: [1800, 1125],
     alt: 'A black and yellow taxi on Marine Drive at sunset, with the Sea Link across the bay',
     color: '#ff9a62',
-    title: 'Seven fares before dark',
+    title: 'Eight fares before dark',
     text: 'Drive a black and yellow taxi around Mumbai. Each passenger is one of my projects, and each wants a different kind of ride.',
   },
   {

@@ -158,10 +158,10 @@ export default function DriveGame() {
         <div className="p-intro">
           <Bar here="/journey/drive" />
           <div>
-            <h1>Seven fares before dark</h1>
+            <h1>Eight fares before dark</h1>
             <p>
-              Drive a black and yellow taxi around Mumbai. Six passengers are my projects and code, and each wants a different
-              kind of ride. The seventh has a train to catch.
+              Drive a black and yellow taxi around Mumbai. Seven passengers are my projects and code, and each wants a different
+              kind of ride. The eighth has a train to catch.
             </p>
             {state === 'broken' ? (
               <p>This browser can’t run 3D graphics. Fool the AI works without it.</p>
@@ -192,7 +192,7 @@ export default function DriveGame() {
               </svg>
             </i>
             <p>
-              <b>{view.task || (left.length ? `Pick up passenger ${done.length + 1} of ${ALL}` : 'All seven done')}</b>
+              <b>{view.task || (left.length ? `Pick up passenger ${done.length + 1} of ${ALL}` : 'All eight done')}</b>
               <span>
                 <span ref={label} /> <span ref={far} /> <strong ref={turn} />
                 <em ref={clock} />
@@ -317,7 +317,7 @@ export default function DriveGame() {
       </p>
 
       {card && (
-        <Card key={card.name} color={end ? '#ff6f4a' : color(view.card!)} over={end ? 'Seven out of seven' : 'Fare paid'} title={end ? 'Last stop' : card.title}>
+        <Card key={card.name} color={end ? '#ff6f4a' : color(view.card!)} over={end ? 'Eight out of eight' : 'Fare paid'} title={end ? 'Last stop' : card.title}>
           <p>
             {end
               ? 'That’s what I’ve built, and what I’m working on now. I graduate in 2029, and I’m looking for research-focused ML internships.'

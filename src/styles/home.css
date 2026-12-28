@@ -476,6 +476,49 @@
   margin-top: 14px;
 }
 
+.d-grok dl {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+.d-grok dl > :last-child {
+  color: #8f1410;
+  text-align: right;
+}
+.d-grok dt {
+  font-weight: 600;
+}
+.d-grok dd {
+  font-size: clamp(44px, 4.6vw, 72px);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.05em;
+}
+.d-grok svg {
+  width: 100%;
+  margin: 18px 0 12px;
+  overflow: visible;
+}
+.d-grok path {
+  fill: none;
+  stroke-linejoin: round;
+}
+.d-grok .d-line {
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 2s ease-out;
+}
+.d-grok[data-on] .d-line {
+  stroke-dashoffset: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .d-grok .d-line {
+    transition: none;
+  }
+}
+
 /* ---------- play ---------- */
 .h-play {
   padding: clamp(70px, 10vw, 150px) clamp(16px, 3.4vw, 56px) 0;
@@ -651,6 +694,11 @@
   .h-bio,
   .h-faq {
     grid-template-columns: 5fr 7fr;
+  }
+}
+@media (min-width: 1200px) {
+  .h-grid > :nth-child(n + 4) {
+    grid-column: span 4;
   }
 }
 @media (max-width: 899px) {
