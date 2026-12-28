@@ -43,9 +43,11 @@ export class Flood {
             vec2 lit = textureLod(floodMap, (vLit.xz - floodBox.xy) * floodBox.z, 0.).rg;
             lit.r *= 1. - smoothstep(9., 27., vLit.y - lit.g);
             irradiance += floodTone * lit.r * (.64 + .36 * dot(normal, viewMatrix[1].xyz));
-            // two rows of lamps overhead, mirrored in anything glossy
+            // two rows of lamps overhead, mirrored in anything glossy. Leaves and grass are not, and have no such light to add to
+            #if defined( RE_IndirectSpecular )
             float high = dot(reflect(-geometryViewDir, normal), viewMatrix[1].xyz);
             radiance += floodTone * lit.r * .3 * smoothstep(.3, .5, high) * (1. - smoothstep(.7, .92, high));
+            #endif
           }`,
         )
       if (windows) s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vColor.rgb;')

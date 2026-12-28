@@ -1,4 +1,4 @@
-/* What the city sounds like from the cab, made from noise on the spot: surf, chatter, trains, rain and drums. */
+/* What the city sounds like from the cab, made from noise on the spot: surf, chatter, trains and drums. */
 
 export interface Around {
   /** Metres to each thing. */
@@ -6,8 +6,6 @@ export interface Around {
   people: number
   train: number
   drums: number
-  /** How hard it is raining, 0 to 1. */
-  rain: number
   muted: boolean
 }
 
@@ -22,7 +20,6 @@ export class Ambience {
   private talk: Layer
   private voices: Layer
   private rumble: Layer
-  private rain: Layer
   private t = 0
   private babble = 1
   private due = 0
@@ -46,7 +43,6 @@ export class Ambience {
     this.talk = this.layer('bandpass', 420, 1.4)
     this.voices = this.layer('bandpass', 1150, 3)
     this.rumble = this.layer('lowpass', 150, 0.8)
-    this.rain = this.layer('highpass', 1600, 0.4)
   }
 
   private layer(type: BiquadFilterType, at: number, q: number): Layer {
@@ -123,8 +119,6 @@ export class Ambience {
       this.clack = this.t + (this.beat++ % 2 ? 0.46 : 0.13)
       this.hit(train * 0.22, 900, 900, 0.07, true)
     }
-
-    this.set(this.rain, a.rain * 0.085)
 
     const drums = near(a.drums, 80)
     if (drums > 0.01 && this.t > this.drum) {

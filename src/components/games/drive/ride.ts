@@ -199,7 +199,6 @@ export class Ride {
     this.folk = bodies.map((body) => {
       const p = crowd.keeper(0, 0, 0, 'stand', body)
       p.mode = 'away'
-      p.roof = true
       return p
     })
   }
@@ -215,7 +214,6 @@ export class Ride {
     const { train, wait } = line.coming(TIME.now, from, line.way(from, to))
     TIME.now += wait
     this.trip = { ...trip, train }
-    this.me.roof = true
     const coach = line.kind === 'local' ? 3 : 1
     Object.assign(ABOARD, { line, train, coach })
     for (const [kind, g] of Object.entries(this.coaches)) g.visible = kind === line.kind
@@ -239,7 +237,6 @@ export class Ride {
 
   leave() {
     this.trip = ABOARD.line = null
-    this.me.roof = false
     for (const g of Object.values(this.coaches)) g.visible = false
     this.tunnel.visible = false
     for (const p of this.folk) p.mode = 'away'

@@ -1,5 +1,6 @@
 import { busy } from './land'
 import { find, LANES, type Lane, type Spot } from './lanes'
+import { PHONE } from '../shared/phone'
 import { clamp, rng } from '../shared/rand'
 
 /* Mumbai traffic. Lanes are a suggestion, any gap is an invitation, and the horn does the talking.
@@ -111,7 +112,7 @@ export function touch(p: { x: number; z: number; a: number; long: number; wide: 
   const dz = q.z - p.z
   const far = p.long + p.wide + q.long + q.wide + room
   if (dx * dx + dz * dz > far * far) return false
-  const [cp, sp, cq, sq] = [Math.cos(p.a), Math.sin(p.a), Math.cos(q.a), Math.sin(q.a)]
+  const cp = Math.cos(p.a), sp = Math.sin(p.a), cq = Math.cos(q.a), sq = Math.sin(q.a)
   const c = Math.abs(cp * cq + sp * sq)
   const s = Math.abs(cp * sq - sp * cq)
   return (
@@ -123,8 +124,8 @@ export function touch(p: { x: number; z: number; a: number; long: number; wide: 
 }
 /** How to get `p` out of `q` by the shortest way, or nothing if they are clear of each other. */
 export function clash(p: Body, q: Body) {
-  const [dx, dz] = [p.x - q.x, p.z - q.z]
-  const [cp, sp, cq, sq] = [Math.cos(p.a), Math.sin(p.a), Math.cos(q.a), Math.sin(q.a)]
+  const dx = p.x - q.x, dz = p.z - q.z
+  const cp = Math.cos(p.a), sp = Math.sin(p.a), cq = Math.cos(q.a), sq = Math.sin(q.a)
   const c = Math.abs(cp * cq + sp * sq)
   const s = Math.abs(cp * sq - sp * cq)
   let best = { x: 0, z: 0, deep: 1e9 }
@@ -143,8 +144,8 @@ export function clash(p: Body, q: Body) {
 }
 /** The same for somebody on foot. */
 export function bump(p: { x: number; z: number; a: number; long: number; wide: number }, w: { x: number; z: number }, fat: number) {
-  const [c, s] = [Math.cos(p.a), Math.sin(p.a)]
-  const [dx, dz] = [w.x - p.x, w.z - p.z]
+  const c = Math.cos(p.a), s = Math.sin(p.a)
+  const dx = w.x - p.x, dz = w.z - p.z
   const f = Math.max(0, Math.abs(dx * c + dz * s) - p.long)
   const l = Math.max(0, Math.abs(dz * c - dx * s) - p.wide)
   return f * f + l * l < fat * fat
@@ -223,12 +224,12 @@ export class Traffic {
         if (i === n) break
       }
       if (b <= a) continue
-      const [from, to] = [(a / n) * l.long, (b / n) * l.long]
+      const from = (a / n) * l.long, to = (b / n) * l.long
       close.push({ l, from, to, upto: (sum += to - from) })
       const mid = Math.round((a + b) / 2)
       room += (to - from) * (l.fast > 1.55 ? 0.34 : l.fast > 1.2 ? 0.7 : busy(l.x[mid], l.z[mid])) * 0.034
     }
-    this.room = Math.round(clamp(room, 9, 95))
+    this.room = Math.round(clamp(room, 9, 95) * (PHONE ? 0.45 : 1))
     return close
   }
 
@@ -294,7 +295,7 @@ export class Traffic {
 
   /** Until it has thought again, assume it carries on as it is. */
   private expect(b: Body) {
-    const [c, s] = [Math.cos(b.a), Math.sin(b.a)]
+    const c = Math.cos(b.a), s = Math.sin(b.a)
     for (let k = 0; k < BEATS; k++) {
       const d = b.v * BEAT * (k + 1)
       b.plan[k * 4] = b.x + c * d
@@ -344,10 +345,11 @@ export class Traffic {
     const l0 = g.way[0]
 
     g.near.length = 0
-    for (const o of this.rigs) if (o !== g && Math.abs(o.x - g.x) < 34 && Math.abs(o.z - g.z) < 34) g.near.push(o)
+    const { rigs, walkers } = this
+    for (let i = 0; i < rigs.length; i++) if (rigs[i] !== g && Math.abs(rigs[i].x - g.x) < 34 && Math.abs(rigs[i].z - g.z) < 34) g.near.push(rigs[i])
     for (const o of this.others) if (Math.abs(o.x - g.x) < 34 && Math.abs(o.z - g.z) < 34) g.near.push(o)
     g.feet.length = 0
-    for (const w of this.walkers) if (Math.abs(w.x - g.x) < 24 && Math.abs(w.z - g.z) < 24) g.feet.push(w)
+    for (let i = 0; i < walkers.length; i++) if (Math.abs(walkers[i].x - g.x) < 24 && Math.abs(walkers[i].z - g.z) < 24) g.feet.push(walkers[i])
 
     // a new idea every few seconds
     g.fickle -= BEAT * 0.4
@@ -401,7 +403,8 @@ export class Traffic {
     for (let i = 0; i < lines.length; i++) {
       const ut = lines[i]
       if (this.tried(lines, i)) continue
-      for (const acc of paces) {
+      for (let nacc = 0; nacc < paces.length; nacc++) {
+        const acc = paces[nacc]
         let { s, u, v } = g
         const rev = acc === -1000
         let cost = Math.abs(ut - base) * (g.ghost || g.stop ? 1.4 : 0.32) + Math.abs(ut - g.aim) * 0.3 + (acc < -3 ? 0.8 : 0) + (rev ? (wedged ? -6 : 9) : 0)
@@ -416,7 +419,7 @@ export class Traffic {
           gone += ds
           find(g.way, s, u, here)
           const a = here.a - (Math.abs(ds) > 0.05 ? Math.asin(clamp(side / ds, -1, 1)) : 0)
-          const [c, q] = [Math.cos(a), Math.sin(a)]
+          const c = Math.cos(a), q = Math.sin(a)
           const at = k * 4
           this.draft[at] = here.x
           this.draft[at + 1] = here.z
@@ -430,7 +433,8 @@ export class Traffic {
           const past = -here.lane.far + h.wide + 0.3 - u
           if (past > 0) cost += past * 14
           const soon = 1 / (1 + k * 0.45)
-          for (const o of g.near) {
+          for (let no = 0; no < g.near.length; no++) {
+            const o = g.near[no]
             const dx = o.plan[at] - here.x
             const dz = o.plan[at + 1] - here.z
             const reach = g.long + o.long + 1.6
@@ -442,9 +446,10 @@ export class Traffic {
             const heed = k > 3 && o.rank < g.rank && c * o.plan[at + 2] + q * o.plan[at + 3] < 0.6 ? 0.3 : 1
             cost += (1 - Math.max(0, free) / room) * 9 * soon * heed + (free < 0.07 ? 70 * soon * heed : 0)
           }
-          for (const w of g.feet) {
+          for (let nw = 0; nw < g.feet.length; nw++) {
+            const w = g.feet[nw]
             const t = BEAT * (k + 1)
-            const [wx, wz] = [w.x + w.vx * t, w.z + w.vz * t]
+            const wx = w.x + w.vx * t, wz = w.z + w.vz * t
             const dx = wx - here.x
             const dz = wz - here.z
             const reach = g.long + 1.6
@@ -468,7 +473,7 @@ export class Traffic {
     // a tap of the horn for anyone about to be passed
     if (g.v > 5 && g.cross < -0.4 && r() < 0.09 && g.ride !== 'cycle')
       for (const o of g.near) {
-        const [dx, dz] = [o.x - g.x, o.z - g.z]
+        const dx = o.x - g.x, dz = o.z - g.z
         const on = dx * Math.cos(g.a) + dz * Math.sin(g.a)
         if (on > 3 && on < 15 && Math.abs(dz * Math.cos(g.a) - dx * Math.sin(g.a)) < 2.6 && g.v - o.v * Math.cos(o.a - g.a) > 2.5) {
           this.honks.push({ rig: g, long: false })
@@ -494,7 +499,8 @@ export class Traffic {
       g.was.z = g.z
       g.was.a = g.a
       const off = Math.max(Math.abs(g.x - this.eye.x), Math.abs(g.z - this.eye.z))
-      if ((this.tick + i) % (off > 130 ? 21 : off > 75 ? 14 : 7) === 0) this.think(g)
+      // longer steps come half as often, so think on more of them
+      if ((this.tick + i) % (off > 130 ? 21 : off > 75 ? 14 : dt > 0.02 ? 5 : 7) === 0) this.think(g)
       this.drive(g, dt)
     }
     // one vehicle at a time, see if anyone far away would be more use nearby
@@ -522,7 +528,7 @@ export class Traffic {
   /** Metres from the player, where anything well behind them counts as a long way off. */
   private off(x: number, z: number) {
     const { eye } = this
-    const [dx, dz] = [x - eye.x, z - eye.z]
+    const dx = x - eye.x, dz = z - eye.z
     const d = Math.hypot(dx, dz)
     return d > BACK && eye.a !== undefined && dx * Math.cos(eye.a) + dz * Math.sin(eye.a) < d * -0.2 ? (d * this.reach) / BACK : d
   }
@@ -559,7 +565,7 @@ export class Traffic {
   /** The player's horn: whoever is ahead moves over, or answers back. */
   honk(x: number, z: number, a: number) {
     for (const g of this.rigs) {
-      const [dx, dz] = [g.x - x, g.z - z]
+      const dx = g.x - x, dz = g.z - z
       const on = dx * Math.cos(a) + dz * Math.sin(a)
       if (on < 0 || on > 26 || Math.abs(dz * Math.cos(a) - dx * Math.sin(a)) > 3.4) continue
       g.mood = g.habit.roam[1]

@@ -3,6 +3,7 @@ import { Grove } from '../shared/grove'
 import { Blocks, Heap } from '../shared/kit'
 import type { Look } from '../shared/look'
 import { place } from '../shared/models'
+import { PHONE } from '../shared/phone'
 import { bandra } from './bandra'
 import type { Crowd } from './crowd'
 import { andheri, bkc } from './east'
@@ -35,7 +36,7 @@ interface Stage {
 const DISTRICTS = [ground, bandra, juhu, airport, bkc, andheri, railway, dharavi, eastside, powai, goregaonSide, maladSide, kandivaliSide, borivaliSide, filmCity, coast, gorai, hills, forest, park, setu, navi, fort, greens, mira, bhayandar, uttan, ghodbunder, mulund, thane, ghodbunderSide, vashi, airoli, harbour]
 const [along, over, side, spot, UP] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(0, 1, 0)]
 /** How far off each pile is drawn, and how big its squares are. */
-const [WALLS, TRIM, SMALL] = [[900, 190], [270, 72], [140, 48]] as const
+const [WALLS, TRIM, SMALL]: [number, number][] = PHONE ? [[430, 190], [150, 72], [80, 48]] : [[900, 190], [270, 72], [140, 48]]
 /** And how far off anything that turns or runs on rails. */
 const RIDE = 520
 
@@ -44,7 +45,7 @@ const LOOSE = new Set<string>(['tree', 'rain', 'palm', 'mast', 'bush', 'bloom', 
 function indoors(x: number, z: number) {
   for (const b of L.SOLID.at(x, z)) {
     if (b.h < 2.4 || b.w * b.d < 14) continue
-    const [dx, dz, c, s] = [x - b.x, z - b.z, Math.cos(b.a ?? 0), Math.sin(b.a ?? 0)]
+    const dx = x - b.x, dz = z - b.z, c = Math.cos(b.a ?? 0), s = Math.sin(b.a ?? 0)
     if (Math.abs(dx * c + dz * s) < b.w / 2 - 0.2 && Math.abs(dz * c - dx * s) < b.d / 2 - 0.2) return true
   }
   return false
@@ -71,7 +72,7 @@ export class North {
   constructor(private stage: Stage, private look: Look, private font: string, private water: THREE.Material, private crowd: Crowd) {
     L.clearGround()
     this.stock = { lists: new Map(), signs: new Signs(look, font), folk: [], shops: [], wires: [], floors: [], water: [], turning: [], running: [] }
-    const [walls, trim, small] = [new Heap(), new Heap(), new Heap()]
+    const walls = new Heap(), trim = new Heap(), small = new Heap()
     DISTRICTS.forEach((build, i) =>
       this.todo.push(() => {
         const k = new Site(this.stock, 400 + i * 17)
@@ -89,9 +90,15 @@ export class North {
     this.todo.push(() => this.shops(), () => this.copies(), () => this.extras(), () => this.trains(), () => this.people())
   }
 
+  private all = 0
+  /** How much of it is up, from 0 to 1. */
+  get share() {
+    return this.all / (this.all + this.todo.length)
+  }
   /** Put up the next part. False once there is nothing left to do. */
   build() {
     this.todo.shift()?.()
+    this.all++
     return this.todo.length > 0
   }
 
@@ -157,7 +164,8 @@ export class North {
   }
 
   private people() {
-    for (const f of this.stock.folk) {
+    for (const [i, f] of this.stock.folk.entries()) {
+      if (PHONE && i % 5 > 1 && f.act !== 'serve') continue
       const p = f.up || f.high || f.act === 'serve' ? f : aside(f)
       if (p) this.crowd.keeper(p.x, p.z, f.a, f.act, f.body, f.high, f.up || L.lift(p.x, p.z))
     }
@@ -181,7 +189,7 @@ export class North {
       cars.forEach((m, k) => {
         const f = (((front - k * gap) % n) + n) % n
         const i = Math.floor(f)
-        const [a, b] = [path[i], path[(i + 1) % n]]
+        const a = path[i], b = path[(i + 1) % n]
         along.subVectors(b, a).normalize()
         over.copy(up ? up[i] : UP)
         side.crossVectors(along, over).normalize()

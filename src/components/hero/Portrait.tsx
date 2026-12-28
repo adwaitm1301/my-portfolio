@@ -17,9 +17,12 @@ export default function Portrait() {
 
     const start = async () => {
       if (!photo.complete) await new Promise((loaded) => photo.addEventListener('load', loaded, { once: true }))
+      // on a phone the light is painted once and left alone, so scrolling stays smooth
+      const phone = matchMedia('(pointer: coarse)').matches
+      if (phone) await new Promise((later) => setTimeout(later, 600))
       const { light } = await import('./light')
       if (gone) return
-      const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+      const still = phone || matchMedia('(prefers-reduced-motion: reduce)').matches
       off = await light(me.closest('section')!, photo, still, plain)
       if (gone) off()
     }

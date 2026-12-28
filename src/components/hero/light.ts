@@ -211,7 +211,9 @@ export async function light(hero: HTMLElement, photo: HTMLImageElement, still: b
     const outer = hero.getBoundingClientRect()
     const inner = photo.getBoundingClientRect()
     if (!outer.width || !inner.width) return
-    const ratio = Math.min(devicePixelRatio || 1, 1.5, Math.sqrt(MAX_PIXELS / (outer.width * outer.height)))
+    const ratio = Math.min(devicePixelRatio || 1, still ? 1 : 1.5, Math.sqrt(MAX_PIXELS / (outer.width * outer.height)))
+    // the address bar sliding away is no reason to paint it all again
+    if (still && canvas.width === Math.round(outer.width * ratio) && Math.abs(canvas.height - outer.height * ratio) < 90 * ratio) return
     canvas.width = Math.round(outer.width * ratio)
     canvas.height = Math.round(outer.height * ratio)
     box = { x: inner.left - outer.left, y: inner.top - outer.top, w: inner.width, h: inner.height }

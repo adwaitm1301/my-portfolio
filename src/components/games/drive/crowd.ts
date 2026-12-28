@@ -3,12 +3,16 @@ import * as C from './city'
 import { NODES, PATH, ROAD, stand, taken, under, WALL, type Node, type Step } from './ground'
 import { stride, type Act } from './acts'
 import { bump, type Body, type Rig, type Traffic, type Walker } from './traffic'
+import { PHONE as HANDHELD } from '../shared/phone'
 import { clamp, rng } from '../shared/rand'
 
 /* The people of the town. Nobody is scenery: each one is on the way somewhere, or has stopped for a reason. */
 
 /** The bodies there are to choose from. See `cast.ts` for what they look like. */
 export const [MAN, STUDENT, CLERK, UNCLE, AUNTY, WOMAN, CALLER, GIRL, BOSS, LAD, BATTER, BALLOONS, TIFFIN, COP, DOG, RIDER, COURIER] = Array.from({ length: 17 }, (_, i) => i)
+/** How far ahead to look for room, and how far to turn when there is none. */
+const STEPS = [0.4, 0.85, 1.3]
+const TURNS = [0.35, 0.7, 1.05, 1.4, 1.8, 2.3]
 const PHONE = new Set([CALLER, GIRL, BOSS])
 const SHE = new Set([AUNTY, WOMAN, GIRL])
 /** Who you meet on the street, and how often. */
@@ -31,8 +35,6 @@ type Mode = 'walk' | 'wait' | 'cross' | 'seek' | 'rest' | 'chat' | 'flee' | 'sho
 export interface Person extends Walker {
   /** The player, on foot: nobody moves this one but them. */
   self?: boolean
-  /** Indoors, so no umbrella. */
-  roof?: boolean
   id: number
   a: number
   y: number
@@ -109,6 +111,8 @@ export class Crowd {
   private tick = 0
   private clock = 0
   private cells = new Map<number, Person[]>()
+  /** The ones with somebody in them. */
+  private busy: Person[][] = []
   private onRoad: Walker[] = []
   /** Anyone with a script of their own gets their turn here. */
   readonly scripts: ((dt: number) => void)[] = []
@@ -126,6 +130,8 @@ export class Crowd {
     const { eye, awake, movers, close } = this
     Object.assign(this.woke, { x: eye.x, z: eye.z })
     awake.length = movers.length = close.length = this.out = 0
+    this.cells.clear()
+    this.busy.length = 0
     for (const p of this.people) {
       if (!p.seat?.own) {
         movers.push(p)
@@ -140,7 +146,7 @@ export class Crowd {
       room += busy(n.x, n.z) * 1.25
     }
     // up north there are plenty who live and work where they are
-    this.room = Math.round(clamp(room, 0, eye.z < C.NORTH ? 120 : 200))
+    this.room = Math.round(clamp(room, 0, eye.z < C.NORTH ? 120 : 200) * (HANDHELD ? 0.4 : 1))
   }
   /** Somebody has just turned up from far away. */
   private rouse(p: Person) {
@@ -306,7 +312,7 @@ export class Crowd {
       const step = n.out[Math.floor(r() * n.out.length)]
       if (step.kerb) continue
       const t = r()
-      const [x, z] = [n.x + (step.to.x - n.x) * t + p.ox * 0.4, n.z + (step.to.z - n.z) * t + p.oz * 0.4]
+      const x = n.x + (step.to.x - n.x) * t + p.ox * 0.4, z = n.z + (step.to.z - n.z) * t + p.oz * 0.4
       if (under(x, z) !== PATH || taken(x, z) || !ok(x, z) || r() > busy(x, z) || this.full(x, z, 0.7, p)) continue
       leave()
       this.rouse(p)
@@ -320,7 +326,7 @@ export class Crowd {
 
   private pair(p: Person, q: Person) {
     const side = this.r() < 0.5 ? -1 : 1
-    const [x, z] = [q.x - Math.sin(q.a) * 0.62 * side, q.z + Math.cos(q.a) * 0.62 * side]
+    const x = q.x - Math.sin(q.a) * 0.62 * side, z = q.z + Math.cos(q.a) * 0.62 * side
     if (under(x, z) !== PATH || taken(x, z) || this.full(x, z, 0.7, p, q)) return this.drop(p, () => true, false)
     Object.assign(p, { x, z, a: q.a, mode: 'walk', at: q.at, pal: q, bias: side, y: 0.1 })
     Object.assign(p.was, { x, z, a: p.a, y: p.y })
@@ -364,11 +370,11 @@ export class Crowd {
     const { r } = this
     const from = p.at
     p.at = p.next.to
-    const [dx, dz] = [p.at.x - from.x, p.at.z - from.z]
+    const dx = p.at.x - from.x, dz = p.at.z - from.z
     let best = p.at.out[0]
     let top = -9
     for (const s of p.at.out) {
-      const [x, z] = [s.to.x - p.at.x, s.to.z - p.at.z]
+      const x = s.to.x - p.at.x, z = s.to.z - p.at.z
       const on = (x * dx + z * dz) / ((Math.hypot(x, z) || 1) * (Math.hypot(dx, dz) || 1))
       const score = r() * 1.7 + on * 0.75 - (s.to === from ? 2.5 : 0) - (s.kerb ? (p.body === DOG ? 3 : 0.35) : 0)
       if (score > top) [best, top] = [s, score]
@@ -403,7 +409,7 @@ export class Crowd {
   /** Out of the cab, on whichever side has a pavement, with a wave. */
   exit(p: Person) {
     const { cab } = this
-    const [c, s] = [Math.cos(cab.a), Math.sin(cab.a)]
+    const c = Math.cos(cab.a), s = Math.sin(cab.a)
     const at = (side: number, on: number, out: number) => ({ x: cab.x + s * side * (cab.wide + out) - c * on, z: cab.z - c * side * (cab.wide + out) - s * on })
     const spots = [1, -1].flatMap((o) => [0.35, 1.2, -0.6].flatMap((on) => [0.42, 0.9].map((out) => ({ ...at(o, on, out), o }))))
     const clear = (q: C.P) => under(q.x, q.z) !== WALL && !this.crowded(q.x, q.z, 0.5) && !this.traffic.rigs.some((g) => bump(g, q, 0.34))
@@ -479,16 +485,17 @@ export class Crowd {
     const loose = here === WALL || d < 0.9
     if (!loose && want > 0.1) {
       const free = (a: number) => {
-        const [c, s] = [Math.cos(a), Math.sin(a)]
-        const [x, z] = [dx * c - dz * s, dx * s + dz * c]
-        return [0.4, 0.85, 1.3].every((k) => this.open(p.x + x * k, p.z + z * k, road, squeeze))
+        const c = Math.cos(a), s = Math.sin(a)
+        const x = dx * c - dz * s, z = dx * s + dz * c
+        for (const k of STEPS) if (!this.open(p.x + x * k, p.z + z * k, road, squeeze)) return false
+        return true
       }
       if (!free(0))
-        for (const a of [0.35, 0.7, 1.05, 1.4, 1.8, 2.3]) {
+        for (const a of TURNS) {
           const side = free(a * p.bias) ? p.bias : free(-a * p.bias) ? -p.bias : 0
           if (!side) continue
           p.bias = side
-          const [c, s] = [Math.cos(a * side), Math.sin(a * side)]
+          const c = Math.cos(a * side), s = Math.sin(a * side)
           ;[dx, dz] = [dx * c - dz * s, dx * s + dz * c]
           break
         }
@@ -538,7 +545,7 @@ export class Crowd {
       if (Math.abs(g.x - p.x) > 38 || Math.abs(g.z - p.z) > 38) return
       for (let k = -1; k < beats; k++) {
         const t = BEAT * (k + 1)
-        const [x, z] = [p.x + vx * t, p.z + vz * t]
+        const x = p.x + vx * t, z = p.z + vz * t
         const [gx, gz, c, s] = k < 0 ? [g.x, g.z, Math.cos(g.a), Math.sin(g.a)] : [g.plan[k * 4], g.plan[k * 4 + 1], g.plan[k * 4 + 2], g.plan[k * 4 + 3]]
         const f = Math.max(0, Math.abs((x - gx) * c + (z - gz) * s) - g.long)
         const l = Math.max(0, Math.abs((z - gz) * c - (x - gx) * s) - g.wide)
@@ -560,17 +567,17 @@ export class Crowd {
     if (p.v > 0.2 && p.mode !== 'flee')
       this.near(p, (q) => {
         if (q === p || q === p.pal || q.pal === p) return
-        const [rx, rz] = [q.x - p.x, q.z - p.z]
+        const rx = q.x - p.x, rz = q.z - p.z
         const d = Math.hypot(rx, rz)
         if (d > 2.8 || d < 0.01 || rx * p.vx + rz * p.vz < 0) return
-        const [wx, wz] = [p.vx - q.vx, p.vz - q.vz]
+        const wx = p.vx - q.vx, wz = p.vz - q.vz
         const w = wx * wx + wz * wz
         const t = w > 0.01 ? clamp((rx * wx + rz * wz) / w, 0, 2.4) : 0
-        const [cx, cz] = [rx - wx * t, rz - wz * t]
+        const cx = rx - wx * t, cz = rz - wz * t
         const miss = Math.hypot(cx, cz)
         const room = p.fat + q.fat + 0.2
         if (miss > room) return
-        const [ux, uz] = [rx / d, rz / d]
+        const ux = rx / d, uz = rz / d
         // which side is he on, seen from me
         const side = cx * -uz + cz * ux
         const s = Math.abs(side) < 0.06 ? 1 : side > 0 ? 1 : -1
@@ -598,9 +605,9 @@ export class Crowd {
     }
     if (p.mode === 'cross') {
       // on, faster, stop or back: whatever gets across without being hit
-      const [dx, dz] = [p.tx - p.x, p.tz - p.z]
+      const dx = p.tx - p.x, dz = p.tz - p.z
       const l = Math.hypot(dx, dz) || 1
-      const [ux, uz] = [dx / l, dz / l]
+      const ux = dx / l, uz = dz / l
       let best = -9
       const options = under(p.x, p.z) === ROAD ? [p.pace * 1.15, 3, 0, -1.3, 4.2] : [p.pace * 1.15, 3]
       options.forEach((v, i) => {
@@ -612,7 +619,7 @@ export class Crowd {
       let close = 15
       p.act = 'walk'
       for (const g of this.traffic.rigs) {
-        const [gx, gz] = [p.x - g.x, p.z - g.z]
+        const gx = p.x - g.x, gz = p.z - g.z
         const d = Math.hypot(gx, gz)
         if (d > close || g.v < 1 || gx * Math.cos(g.a) + gz * Math.sin(g.a) < d * 0.75) continue
         close = d
@@ -645,10 +652,10 @@ export class Crowd {
       const road = C.nearestRoad(p.x, p.z)
       const d = Math.hypot(road.x - p.x, road.z - p.z)
       if (d < 11 && C.STREETS.every((s) => Math.abs(s - p.z) > 13) && !C.atMouth(p.z, 10)) {
-        const [ux, uz] = [(road.x - p.x) / d, (road.z - p.z) / d]
+        const ux = (road.x - p.x) / d, uz = (road.z - p.z) / d
         let e = 0
         while (e < d && under(p.x + ux * (e + 0.45), p.z + uz * (e + 0.45)) === PATH) e += 0.2
-        const [x, z] = [p.x + ux * e, p.z + uz * e]
+        const x = p.x + ux * e, z = p.z + uz * e
         if (under(x, z) === PATH && under(x + ux * 0.7, z + uz * 0.7) === ROAD) {
           Object.assign(p, { mode: 'hail', tx: x, tz: z, left: 30, rig: null })
           return
@@ -679,12 +686,12 @@ export class Crowd {
   private wary(p: Person, dt: number) {
     if (p.self) return false
     const { cab } = this
-    const [dx, dz] = [p.x - cab.x, p.z - cab.z]
+    const dx = p.x - cab.x, dz = p.z - cab.z
     const speed = Math.abs(cab.v)
     const reach = 5 + speed * 1.25
     if (Math.abs(dx) > reach || Math.abs(dz) > reach || p.mode === 'board' || p.mode === 'thank' || p.mode === 'away') return false
     const way = Math.sign(cab.v || 1)
-    const [c, s] = [Math.cos(cab.a) * way, Math.sin(cab.a) * way]
+    const c = Math.cos(cab.a) * way, s = Math.sin(cab.a) * way
     const f = dx * c + dz * s
     const l = dz * c - dx * s
     // legs dangling from the sea wall are out of reach unless the car means it
@@ -727,15 +734,15 @@ export class Crowd {
   /** The last word: whoever is still touching the cab is moved out of it, or stops it dead. */
   press(stop: (nx: number, nz: number, deep: number) => void) {
     const { cab } = this
-    const [c, s] = [Math.cos(cab.a), Math.sin(cab.a)]
+    const c = Math.cos(cab.a), s = Math.sin(cab.a)
     this.near(cab, (p) => {
       if (p.self || p.mode === 'away' || p.mode === 'board' || (p.mode === 'thank' && p.left > 1.8)) return
-      const [dx, dz] = [p.x - cab.x, p.z - cab.z]
-      const [f, l] = [dx * c + dz * s, dz * c - dx * s]
-      const [of, ol] = [cab.long + p.fat - Math.abs(f), cab.wide + p.fat - Math.abs(l)]
+      const dx = p.x - cab.x, dz = p.z - cab.z
+      const f = dx * c + dz * s, l = dz * c - dx * s
+      const of = cab.long + p.fat - Math.abs(f), ol = cab.wide + p.fat - Math.abs(l)
       if (of <= 0 || ol <= 0) return
       const side = Math.sign(l) || p.bias
-      const [x, z] = [p.x - s * side * ol, p.z + c * side * ol]
+      const x = p.x - s * side * ol, z = p.z + c * side * ol
       if (p.mode !== 'rest' && (this.open(x, z, true, true, true) || under(p.x, p.z) === WALL) && dry(x, z) && !this.inWay(p, x, z)) {
         // a quick hop, not a jump cut
         const k = Math.min(1, 0.14 / ol)
@@ -743,7 +750,7 @@ export class Crowd {
         p.z += (z - p.z) * k
         if (k === 1) return
       }
-      const [px, pz] = [clamp(f, -cab.long, cab.long), clamp(l, -cab.wide, cab.wide)]
+      const px = clamp(f, -cab.long, cab.long), pz = clamp(l, -cab.wide, cab.wide)
       const d = Math.hypot(f - px, l - pz)
       if (of < ol) stop(-c * Math.sign(f), -s * Math.sign(f), d > 0 ? Math.min(of, p.fat - d + 0.01) : of)
       else stop(s * side, -c * side, d > 0 ? Math.min(ol, p.fat - d + 0.01) : ol)
@@ -753,7 +760,7 @@ export class Crowd {
   /** The player leans on the horn. */
   honk(x: number, z: number, a: number) {
     for (const p of this.awake) {
-      const [dx, dz] = [p.x - x, p.z - z]
+      const dx = p.x - x, dz = p.z - z
       const d = Math.hypot(dx, dz)
       if (d > 17) continue
       p.look = this.cab
@@ -773,8 +780,10 @@ export class Crowd {
     // wherever the player is now, those around them wake up
     if (this.tick % 20 === 1 || Math.abs(this.eye.x - this.woke.x) + Math.abs(this.eye.z - this.woke.z) > 14) this.wake()
     const { awake: people, movers } = this
-    this.cells.clear()
-    for (const p of people) {
+    for (const c of this.busy) c.length = 0
+    this.busy.length = 0
+    for (let np = 0; np < people.length; np++) {
+      const p = people[np]
       p.was.x = p.x
       p.was.z = p.z
       p.was.a = p.a
@@ -782,8 +791,11 @@ export class Crowd {
       if (p.mode === 'away') continue
       const k = Math.floor(p.x / 3) * 1000 + Math.floor(p.z / 3)
       const c = this.cells.get(k)
-      if (c) c.push(p)
-      else this.cells.set(k, [p])
+      if (!c) {
+        const own = [p]
+        this.cells.set(k, own)
+        this.busy.push(own)
+      } else if (c.push(p) === 1) this.busy.push(c)
     }
     this.onRoad.length = 0
     for (let i = 0; i < people.length; i++) {
@@ -801,11 +813,12 @@ export class Crowd {
     for (const f of this.scripts) f(dt)
     this.alight()
     this.untangle()
-    for (const p of people) {
+    for (let np = 0; np < people.length; np++) {
+      const p = people[np]
       if (p.mode === 'away') continue
       // somebody who keeps still stays as they are
       if (p.mode === 'rest' && p.v < 0.01 && p.lift <= 0 && p.rise <= 0 && (this.tick + p.id) % 24) continue
-      const [mx, mz] = [p.x - p.was.x, p.z - p.was.z]
+      const mx = p.x - p.was.x, mz = p.z - p.was.z
       const v = Math.hypot(mx, mz) / dt
       p.v += (Math.min(9, v) - p.v) * Math.min(1, dt * 9)
       p.phase += (Math.PI * 2 * p.v * dt) / (Math.max(0.35, stride(p.v)) * p.size)
@@ -986,7 +999,7 @@ export class Crowd {
         // and now a few words for the driver
         p.left -= dt
         p.vx = p.vz = 0
-        const [dx, dz] = [this.cab.x - p.x, this.cab.z - p.z]
+        const dx = this.cab.x - p.x, dz = this.cab.z - p.z
         this.face(p, Math.atan2(dz, dx), dt, 8)
         p.act = p.left > 1 && p.body !== DOG ? 'scold' : 'stand'
         if (p.left < 0) this.resume(p)
@@ -1005,9 +1018,9 @@ export class Crowd {
           break
         }
         // the back door, on the left unless it is the player who stopped on the wrong side
-        const [c, s] = [Math.cos(cab.a), Math.sin(cab.a)]
+        const c = Math.cos(cab.a), s = Math.sin(cab.a)
         const side = own ? p.bias : 1
-        const [x, z] = [cab.x + s * side * (cab.wide + 0.36) - c * 0.35, cab.z - c * side * (cab.wide + 0.36) - s * 0.35]
+        const x = cab.x + s * side * (cab.wide + 0.36) - c * 0.35, z = cab.z - c * side * (cab.wide + 0.36) - s * 0.35
         p.road = true
         const d = this.go(p, x, z, own ? 3.4 : 1.7, dt, own ? 9 : 5)
         p.act = p.v > 0.2 ? 'walk' : 'stand'
@@ -1024,9 +1037,9 @@ export class Crowd {
         // clear of the car, a wave, and off
         const { cab } = this
         p.left -= dt
-        const [c, s] = [Math.cos(cab.a), Math.sin(cab.a)]
+        const c = Math.cos(cab.a), s = Math.sin(cab.a)
         const l = (p.z - cab.z) * c - (p.x - cab.x) * s
-        const [side, more] = [Math.sign(l) || 1, cab.wide + 1.3 - Math.abs(l)]
+        const side = Math.sign(l) || 1, more = cab.wide + 1.3 - Math.abs(l)
         if (more > 0.08 && p.left > 1.4) {
           this.go(p, p.x - s * side * more, p.z + c * side * more, 1.7, dt, 9)
           p.act = 'walk'
@@ -1058,7 +1071,7 @@ export class Crowd {
       if (!p.rig && (this.tick + p.id) % 12 === 0)
         for (const g of this.traffic.rigs) {
           if ((g.ride !== 'auto' && g.ride !== 'taxi') || g.stop || g.way[0].kind !== 'road' || g.ghost) continue
-          const [dx, dz] = [p.x - g.x, p.z - g.z]
+          const dx = p.x - g.x, dz = p.z - g.z
           const f = dx * Math.cos(g.a) + dz * Math.sin(g.a)
           const l = dx * Math.sin(g.a) - dz * Math.cos(g.a)
           if (f < 7 + g.v || f > 32 || l < 1 || l > 7 || g.s + f > g.way[0].long - 6) continue
@@ -1092,9 +1105,9 @@ export class Crowd {
       const p = this.movers.find((q) => q.mode === 'away' && !q.seat) ?? this.movers.find((q) => !q.seat && q.body !== DOG && q.mode === 'walk' && Math.hypot(q.x - this.eye.x, q.z - this.eye.z) > 110 && this.hidden(q.x, q.z))
       g.stop.out = true
       if (!p) continue
-      const [c, s] = [Math.cos(g.a), Math.sin(g.a)]
+      const c = Math.cos(g.a), s = Math.sin(g.a)
       const back = g.ride === 'bus' ? 3.4 : 0.4
-      const [x, z] = [g.x + s * (g.wide + 0.4) - c * back, g.z - c * (g.wide + 0.4) - s * back]
+      const x = g.x + s * (g.wide + 0.4) - c * back, z = g.z - c * (g.wide + 0.4) - s * back
       if (under(x, z) === WALL || this.full(x, z, 0.6, p)) continue
       this.rise(p)
       this.rouse(p)
@@ -1108,36 +1121,47 @@ export class Crowd {
   /** Nobody ever stands inside anybody else. */
   private untangle() {
     const set = (p: Person) => p.mode === 'rest' || p.mode === 'away'
+    const part = (p: Person, q: Person) => {
+      const dx = p.x - q.x, dz = p.z - q.z
+      const room = p.fat + q.fat - 0.02
+      const d2 = dx * dx + dz * dz
+      const d = Math.sqrt(d2)
+      const [ux, uz] = d > 0.001 ? [dx / d, dz / d] : [Math.cos(p.id), Math.sin(p.id)]
+      // whoever is on the way to their own place on the wall may brush past
+      if (p.mode === 'seek' && set(q) && p.seat && Math.hypot(p.seat.x - p.x, p.seat.z - p.z) < 0.8) return
+      const deep = room - d
+      const nudge = (o: Person, k: number) => {
+        const x = o.x + ux * k, z = o.z + uz * k
+        if ((this.open(x, z, o.road || under(o.x, o.z) === ROAD, true) || under(o.x, o.z) === WALL) && !this.inWay(o, x, z)) {
+          o.x = x
+          o.z = z
+          return true
+        }
+        return false
+      }
+      if (set(q)) nudge(p, deep)
+      else {
+        const a = nudge(p, deep / 2)
+        const b = nudge(q, a ? -deep / 2 : -deep)
+        if (a && !b) nudge(p, deep / 2)
+      }
+    }
     for (let pass = 0; pass < 2; pass++)
-      for (const p of this.awake) {
+      for (let np = 0; np < this.awake.length; np++) {
+        const p = this.awake[np]
         if (set(p)) continue
-        this.near(p, (q) => {
-          if (q === p || q.mode === 'away' || (!set(q) && q.id < p.id)) return
-          const [dx, dz] = [p.x - q.x, p.z - q.z]
-          const room = p.fat + q.fat - 0.02
-          const d2 = dx * dx + dz * dz
-          if (d2 > room * room) return
-          const d = Math.sqrt(d2)
-          const [ux, uz] = d > 0.001 ? [dx / d, dz / d] : [Math.cos(p.id), Math.sin(p.id)]
-          // whoever is on the way to their own place on the wall may brush past
-          if (p.mode === 'seek' && set(q) && p.seat && Math.hypot(p.seat.x - p.x, p.seat.z - p.z) < 0.8) return
-          const deep = room - d
-          const nudge = (o: Person, k: number) => {
-            const [x, z] = [o.x + ux * k, o.z + uz * k]
-            if ((this.open(x, z, o.road || under(o.x, o.z) === ROAD, true) || under(o.x, o.z) === WALL) && !this.inWay(o, x, z)) {
-              o.x = x
-              o.z = z
-              return true
+        for (let i = -1; i <= 1; i++)
+          for (let j = -1; j <= 1; j++) {
+            const some = this.about(p.x + i * 3, p.z + j * 3)
+            if (!some) continue
+            for (let nq = 0; nq < some.length; nq++) {
+              const q = some[nq]
+              if (q === p || q.mode === 'away' || (!set(q) && q.id < p.id)) continue
+              // hardly anybody is this close, so look before going into it
+              const room = p.fat + q.fat - 0.02
+              if (Math.abs(p.x - q.x) < room && Math.abs(p.z - q.z) < room && (p.x - q.x) ** 2 + (p.z - q.z) ** 2 <= room * room) part(p, q)
             }
-            return false
           }
-          if (set(q)) nudge(p, deep)
-          else {
-            const a = nudge(p, deep / 2)
-            const b = nudge(q, a ? -deep / 2 : -deep)
-            if (a && !b) nudge(p, deep / 2)
-          }
-        })
       }
   }
 

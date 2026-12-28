@@ -28,7 +28,6 @@ export default function DriveGame() {
   const far = useRef<HTMLElement>(null)
   const speed = useRef<HTMLElement>(null)
   const clock = useRef<HTMLElement>(null)
-  const time = useRef<HTMLSpanElement>(null)
   const hop = useRef<HTMLButtonElement>(null)
   const rail = useRef<HTMLButtonElement>(null)
   const shade = useRef<HTMLDivElement>(null)
@@ -40,7 +39,6 @@ export default function DriveGame() {
   const [end, setEnd] = useState(false)
   const [muted, setMuted] = useState(false)
   const [tunes, setTunes] = useState(false)
-  const [raining, setRaining] = useState(false)
   const music = useRef<Music>(null)
   const playing = useRef(false)
   const say = (text: string) => setLine((l) => ({ text, n: l.n + 1 }))
@@ -51,6 +49,9 @@ export default function DriveGame() {
     else music.current?.pause()
   }
   const [state, setState] = useState<'loading' | 'ready' | 'broken'>('loading')
+  /** The player has asked to start, and how much of the city is up. */
+  const [keen, setKeen] = useState(false)
+  const up = useRef<HTMLSpanElement>(null)
 
   useEffect(() => {
     let dead = false
@@ -60,7 +61,9 @@ export default function DriveGame() {
       if (el && el.textContent !== text) el.textContent = text
     }
     Promise.all([import('./scene'), import('./map'), import('../shared/look').then((m) => m.Look.load(true))])
-      .then(([{ DriveScene }, paper, look]) => {
+      .then(async ([{ DriveScene }, paper, look]) => {
+        // let the page show itself before the heavy part
+        await new Promise((r) => setTimeout(r, 60))
         if (dead || !canvas.current) return look.dispose()
         const font = getComputedStyle(document.body).getPropertyValue('--font-funnel') || 'sans-serif'
         game.current = new DriveScene(
@@ -77,7 +80,6 @@ export default function DriveGame() {
               if (what === 'next') return music.current?.next()
               sing(!playing.current)
             },
-            weather: setRaining,
             map: () => {
               setFrom('')
               setOpen((o) => !o)
@@ -87,6 +89,7 @@ export default function DriveGame() {
               setOpen(false)
               setFrom((f) => (f ? '' : at))
             },
+            growing: (share) => put(up.current, `Building the city ${Math.round(share * 100)}%`),
             built: (plan) => {
               base = paper.paint(paper.SCALE, plan)
               setTown({ paper, plan, font })
@@ -101,7 +104,6 @@ export default function DriveGame() {
               put(far.current, f.angle === null ? '' : `${f.far} m`)
               put(speed.current, String(f.speed))
               put(clock.current, f.clock)
-              put(time.current, f.time)
               if (hop.current) {
                 put(hop.current, f.step)
                 hop.current.hidden = !f.step
@@ -164,16 +166,18 @@ export default function DriveGame() {
             {state === 'broken' ? (
               <p>This browser can’t run 3D graphics. Fool the AI works without it.</p>
             ) : (
-              <button type="button" className="p-btn" disabled={state === 'loading'} onClick={() => {
+              <button type="button" className="p-btn" disabled={state === 'loading' || keen} onClick={() => {
+                  setKeen(true)
                   game.current?.start()
                   sing(true)
                 }}
               >
-                {state === 'loading' ? 'Opening the roads' : 'Start the meter'}
+                {state === 'loading' ? 'Opening the roads' : keen ? <span ref={up}>Building the city</span> : 'Start the meter'}
               </button>
             )}
             <p>Follow the yellow arrows on the road. They always lead to the next stop.</p>
-            <small>WASD or arrows to drive, Space to drift, F to get out and walk, T for a train or a flight, H to honk, P for the map, M for music, N for the next song, R if you get stuck.</small>
+            <small className="c-touch">Drive with the buttons at the bottom. Tap the small map to see all of Mumbai.</small>
+            <small className="c-keys">WASD or arrows to drive, Space to drift, F to get out and walk, T for a train or a flight, H to honk, P for the map, M for music, N for the next song, R if you get stuck.</small>
           </div>
         </div>
       )}
@@ -209,9 +213,6 @@ export default function DriveGame() {
                 ››
               </button>
             )}
-            <button type="button" aria-pressed={raining} aria-label="Monsoon rain" onClick={() => game.current?.monsoon()}>
-              ☂<span className="c-station"> Rain</span>
-            </button>
             {view.fare ? (
               <button type="button" onClick={() => game.current?.read(view.fare!)}>
                 Skip the ride
@@ -226,9 +227,6 @@ export default function DriveGame() {
                 </button>
               )
             )}
-            <button type="button" title="Move the clock on" onClick={() => game.current?.skipTime()}>
-              <span ref={time} /> ▸▸
-            </button>
             <button
               type="button"
               aria-pressed={muted}

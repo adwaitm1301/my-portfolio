@@ -1,5 +1,4 @@
 import * as THREE from 'three'
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { Shade } from '../shared/kit'
 import { painted, spot } from '../shared/look'
 import { clamp } from '../shared/rand'
@@ -48,7 +47,7 @@ const pick = (l: string[], n: number) => ink(l[Math.abs(n) % l.length])
 
 function tones(body: number, dye: number): Tones {
   const skin = pick(SKINS, dye >> 3)
-  const [a, b] = [dye, dye >> 5]
+  const a = dye, b = dye >> 5
   switch (body) {
     case STUDENT:
     case LAD:
@@ -97,10 +96,10 @@ const [NEAR, MID, FAR] = [40, 82, 250]
 /** Can the sun reach this spot, or is something tall in the way? */
 function sunny(sun: THREE.Vector3, x: number, z: number, y = 1) {
   const flat = Math.hypot(sun.x, sun.z)
-  const [dx, dz, up] = [sun.x / flat, sun.z / flat, sun.y / flat]
+  const dx = sun.x / flat, dz = sun.z / flat, up = sun.y / flat
   if (z < C.NORTH) {
     for (let t = 4; t < 90 && y + t * up < 45; t += 5) {
-      const [u, v] = [x + dx * t, z + dz * t]
+      const u = x + dx * t, v = z + dz * t
       for (const b of L.SOLID.at(u, v)) if (b.h > y + t * up && b.h > 4 && Math.abs(u - b.x) < b.w / 2 && Math.abs(v - b.z) < b.d / 2) return false
     }
     return true
@@ -109,10 +108,10 @@ function sunny(sun: THREE.Vector3, x: number, z: number, y = 1) {
   const r = (x - C.RAIL) / -dx
   if (r > 0 && y + r * up > 7.4 - 3.4 * up && y + r * up < 9.3 + 3.4 * up) return false
   for (const b of [...TALL]) {
-    const [lx, lz] = [b.x - x, b.z - z]
+    const lx = b.x - x, lz = b.z - z
     let [t0, t1] = [0, 400]
     for (const [d, o, h] of [[dx, lx, b.w / 2], [dz, lz, b.d / 2]]) {
-      const [p, q] = [(o - h) / d, (o + h) / d]
+      const p = (o - h) / d, q = (o + h) / d
       t0 = Math.max(t0, Math.min(p, q))
       t1 = Math.min(t1, Math.max(p, q))
     }
@@ -151,10 +150,6 @@ export class Cast {
   private words = new Map<string, THREE.Texture>()
   private frustum = new THREE.Frustum()
   private frame = 0
-  /** How hard it is raining, which decides who has an umbrella up. */
-  wet = 0
-  private umbrellas!: THREE.InstancedMesh
-  private brollies = 0
   private count = { boxes: 0, feet: 0, under: 0, glow: 0, backs: 0 }
   private n = new Map<THREE.InstancedMesh, number>()
 
@@ -177,15 +172,6 @@ export class Cast {
     this.pigeons = people(pigeon(), life.flock.birds.length)
     this.ball = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), new THREE.MeshStandardMaterial({ color: '#b3201a', roughness: 0.5 }))
     scene.add(this.ball)
-    const canopy = new THREE.ConeGeometry(0.62, 0.3, 8, 1, true).translate(0, 2.02, 0)
-    const stick = new THREE.CylinderGeometry(0.014, 0.014, 0.85, 5).translate(0, 1.6, 0)
-    this.umbrellas = new THREE.InstancedMesh(mergeGeometries([canopy, stick]), new THREE.MeshStandardMaterial({ roughness: 0.55, side: THREE.DoubleSide }), 260)
-    const hues = ['#20232b', '#20232b', '#c4332b', '#2c5c8f', '#2f7a68', '#e0932f', '#20232b', '#8a3a72']
-    const hue = new THREE.Color()
-    for (let i = 0; i < 260; i++) this.umbrellas.setColorAt(i, hue.set(hues[(i * 5) % hues.length]))
-    this.umbrellas.frustumCulled = false
-    this.umbrellas.count = 0
-    scene.add(this.umbrellas)
 
     // lamps keep their own colour whatever the car is painted
     const paint = painted((s) => {
@@ -282,7 +268,6 @@ export class Cast {
     const eye = camera.position
     this.count = { boxes: 0, feet: 0, under: 0, glow: 0, backs: 0 }
     this.n.clear()
-    this.brollies = 0
 
     for (const p of this.crowd.awake) {
       if (p.mode === 'away') continue
@@ -293,12 +278,12 @@ export class Cast {
       this.person(p, x, z, d, dt, mix)
     }
     for (const { who: p } of this.life.herd.cows) {
-      const [x, z] = [p.was.x + (p.x - p.was.x) * mix, p.was.z + (p.z - p.was.z) * mix]
+      const x = p.was.x + (p.x - p.was.x) * mix, z = p.was.z + (p.z - p.was.z) * mix
       const d = Math.hypot(x - eye.x, z - eye.z)
       if (d < FAR && this.visible(x, 1, z, 2.4)) this.person(p, x, z, d, dt, mix)
     }
     for (const b of this.life.flock.birds) {
-      const [x, y, z] = [b.was.x + (b.x - b.was.x) * mix, b.was.y + (b.y - b.was.y) * mix, b.was.z + (b.z - b.was.z) * mix]
+      const x = b.was.x + (b.x - b.was.x) * mix, y = b.was.y + (b.y - b.was.y) * mix, z = b.was.z + (b.z - b.was.z) * mix
       if (Math.hypot(x - eye.x, z - eye.z) > 120 || !this.visible(x, y, z, 0.4)) continue
       const { spare } = this
       spare.fill(0)
@@ -329,8 +314,6 @@ export class Cast {
     this.boxes.count = count.boxes
     this.boxes.instanceMatrix.needsUpdate = true
     this.boxes.instanceColor!.needsUpdate = true
-    this.umbrellas.count = this.brollies
-    this.umbrellas.instanceMatrix.needsUpdate = true
     this.backs.count = count.backs
     this.backs.instanceMatrix.needsUpdate = true
     this.feet.mesh.count = count.feet
@@ -397,12 +380,6 @@ export class Cast {
     const she = p.body === AUNTY || p.body === WOMAN || p.body === GIRL
     if (d < NEAR || legs || p.body === BALLOONS) this.near.get(p.body)!.put(m4, l.pose, l.tones)
     else (d < MID ? this.far : this.dots)[she ? 1 : 0].put(m4, l.pose, l.tones)
-    // most people carry one in July
-    if (this.wet > 0.35 && !p.roof && !legs && !high && d < 100 && this.brollies < 260 && p.act !== 'jump' && (Math.round(p.phase * 10) % 4)) {
-      const open = Math.min(1, (this.wet - 0.35) * 3) * p.size
-      set(m4, x, y, z, 0, -a, 0, open)
-      this.umbrellas.setMatrixAt(this.brollies++, m4)
-    }
     if (d < 90 && p.y < 0.5) this.shadow(l, x, z, d, dt, fresh, legs ? (p.body === DOG ? HOUND : COW) : null, a)
     if (d < 70 && !high && this.count.feet < 200) this.feet.set(this.count.feet++, x, p.y + 0.025, z, legs ? -a : 0, p.body < 0 ? 2.6 : legs ? 1 : 0.85, p.body < 0 ? 1.2 : legs ? 0.5 : 0.75)
   }
@@ -421,7 +398,7 @@ export class Cast {
     if (i >= 150) return
     this.count.boxes++
     n4.compose(at.set(0, 0, 0), q4.setFromEuler(euler.set(roll, yaw, 0, 'YXZ')), size.set(b[0], b[1], b[2]))
-    const [c, s] = [Math.cos(yaw), Math.sin(yaw)]
+    const c = Math.cos(yaw), s = Math.sin(yaw)
     n4.setPosition(x + c * b[3] + s * Math.sin(roll) * b[4], y + b[4], z - s * b[3] + c * Math.sin(roll) * b[4])
     this.boxes.setMatrixAt(i, n4)
     this.boxes.setColorAt(i, this.shade.setRGB(lit, lit, lit))
@@ -489,12 +466,12 @@ export class Cast {
     // headlights if it is coming, tail lights if it is going, brighter when it brakes
     const lamps = LAMPS[shape]
     if (!lamps || d > 260) return
-    const [c, s] = [Math.cos(a), Math.sin(a)]
+    const c = Math.cos(a), s = Math.sin(a)
     const facing = ((eye.x - x) * c + (eye.z - z) * s) / (d || 1)
     const [p, k] = facing > 0 ? [lamps.front, facing * 0.55] : [lamps.back, -facing * (0.1 + 0.75 * g.brake)]
     if (k < 0.05) return
     for (const o of p[2] ? [-p[2], p[2]] : [0]) {
-      const [lx, lz] = [x + c * p[0] - s * o, z + s * p[0] + c * o]
+      const lx = x + c * p[0] - s * o, lz = z + s * p[0] + c * o
       if (facing > 0) this.light(lx, ground + p[1] + 0.08, lz, k, k * 0.86, k * 0.62)
       else this.light(lx, ground + p[1] + 0.08, lz, k, k * 0.08, k * 0.04)
     }

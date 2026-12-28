@@ -21,7 +21,7 @@ function fill(line: C.P[], v: number) {
     const z = Z + (j + 0.5) * CELL
     const hits: number[] = []
     for (let i = 0; i < line.length; i++) {
-      const [a, b] = [line[i], line[(i + 1) % line.length]]
+      const a = line[i], b = line[(i + 1) % line.length]
       if (a.z > z !== b.z > z) hits.push(a.x + ((b.x - a.x) * (z - a.z)) / (b.z - a.z))
     }
     hits.sort((a, b) => a - b)
@@ -44,12 +44,12 @@ for (let j = 0; j < H; j++) {
   }
 }
 const stamp = (b: C.Box) => {
-  const [c, s] = [Math.cos(b.a ?? 0), Math.sin(b.a ?? 0)]
-  const [w, d] = [b.w / 2 + BODY, b.d / 2 + BODY]
-  const [rx, rz] = [Math.abs(c) * w + Math.abs(s) * d, Math.abs(s) * w + Math.abs(c) * d]
+  const c = Math.cos(b.a ?? 0), s = Math.sin(b.a ?? 0)
+  const w = b.w / 2 + BODY, d = b.d / 2 + BODY
+  const rx = Math.abs(c) * w + Math.abs(s) * d, rz = Math.abs(s) * w + Math.abs(c) * d
   for (let j = row(b.z - rz); j < row(b.z + rz); j++)
     for (let i = col(b.x - rx); i < col(b.x + rx); i++) {
-      const [x, z] = [X + (i + 0.5) * CELL - b.x, Z + (j + 0.5) * CELL - b.z]
+      const x = X + (i + 0.5) * CELL - b.x, z = Z + (j + 0.5) * CELL - b.z
       if (Math.abs(x * c + z * s) < w && Math.abs(z * c - x * s) < d) grid[j * W + i] = WALL
     }
 }
@@ -145,7 +145,7 @@ for (let c = 0; c < COLS; c++) {
 const N = C.STREETS.length
 for (let c = 0; c < COLS; c++)
   for (let k = 0; k < N; k++) {
-    const [up, down] = [corner[c][k * 2], corner[c][k * 2 + 1]]
+    const up = corner[c][k * 2], down = corner[c][k * 2 + 1]
     // over the street, or straight on where no street comes in
     const mouth = c === 0 && C.MOUTHS.includes(C.STREETS[k])
     if (mouth) join(up, down, SIDE_S - C.LINK_HALF - 0.75)
@@ -162,7 +162,7 @@ for (let j = 0; j < N * 2; j++) {
   const edge = j === 0 || j === N * 2 - 1
   // over Marine Drive and the avenues
   for (let c = 0; c < COLS; c += 2) {
-    const [a, b] = [corner[c][j], corner[c + 1][j]]
+    const a = corner[c][j], b = corner[c + 1][j]
     if (edge) walk(a, b, straight(a, b), 0.8)
     else if (c === 0) join(a, b, C.seaKerb(a.z) - a.x - 0.55)
     else join(a, b, SIDE_A - C.KERB_A - 0.55)
@@ -179,7 +179,7 @@ const STEP = 0.4
 const [X2, Z2, W2, H2] = [-130, L.END - 8, Math.ceil(1090 / STEP), Math.ceil((C.NORTH - L.END + 8) / STEP)]
 let plan: Uint8Array | null = null
 function beyond(x: number, z: number) {
-  const [i, j] = [Math.floor((x - X2) / STEP), Math.floor((z - Z2) / STEP)]
+  const i = Math.floor((x - X2) / STEP), j = Math.floor((z - Z2) / STEP)
   if (!plan || i < 0 || j < 0 || i >= W2 || j >= H2) return WALL
   return plan[j * W2 + i]
 }
@@ -187,7 +187,7 @@ function beyond(x: number, z: number) {
 /** Work out where people can walk in the suburbs, and the ways they go. */
 export function pave() {
   const map = (plan = new Uint8Array(W2 * H2))
-  const [ci, cj] = [(x: number) => clamp(Math.round((x - X2) / STEP), 0, W2), (z: number) => clamp(Math.round((z - Z2) / STEP), 0, H2)]
+  const ci = (x: number) => clamp(Math.round((x - X2) / STEP), 0, W2), cj = (z: number) => clamp(Math.round((z - Z2) / STEP), 0, H2)
   for (let j = 0; j < H2; j++) {
     const z = Z2 + (j + 0.5) * STEP
     if (z > L.CREEK.z1 || z < L.END) continue
@@ -209,16 +209,16 @@ export function pave() {
   for (const p of L.PARK_ROADS.flatMap((l) => L.even(l, 2))) if (p.x > 222) disc(p.x, p.z, L.PARK_HALF, PATH)
   for (const c of L.CLEARINGS) if (c.cab) disc(c.x, c.z, c.r, PATH)
   for (const b of L.solids) {
-    const [c, s] = [Math.cos(b.a ?? 0), Math.sin(b.a ?? 0)]
-    const [w, d] = [b.w / 2 + BODY, b.d / 2 + BODY]
-    const [rx, rz] = [Math.abs(c) * w + Math.abs(s) * d, Math.abs(s) * w + Math.abs(c) * d]
+    const c = Math.cos(b.a ?? 0), s = Math.sin(b.a ?? 0)
+    const w = b.w / 2 + BODY, d = b.d / 2 + BODY
+    const rx = Math.abs(c) * w + Math.abs(s) * d, rz = Math.abs(s) * w + Math.abs(c) * d
     for (let j = cj(b.z - rz); j < cj(b.z + rz); j++) {
       if (!b.a) {
         map.fill(WALL, j * W2 + ci(b.x - w), j * W2 + ci(b.x + w))
         continue
       }
       for (let i = ci(b.x - rx); i < ci(b.x + rx); i++) {
-        const [x, z] = [X2 + (i + 0.5) * STEP - b.x, Z2 + (j + 0.5) * STEP - b.z]
+        const x = X2 + (i + 0.5) * STEP - b.x, z = Z2 + (j + 0.5) * STEP - b.z
         if (Math.abs(x * c + z * s) < w && Math.abs(z * c - x * s) < d) map[j * W2 + i] = WALL
       }
     }
@@ -252,7 +252,7 @@ export function pave() {
   path(Array.from({ length: 41 }, (_, i) => ({ x: L.west(-455 - i * 11) + 21, z: -455 - i * 11 })), 3)
   const wood = L.even(L.FOREST_ROAD, 11, true)
   path(wood.map((p, i) => {
-    const [a, b] = [wood[(i + wood.length - 1) % wood.length], wood[(i + 1) % wood.length]]
+    const a = wood[(i + wood.length - 1) % wood.length], b = wood[(i + 1) % wood.length]
     const l = Math.hypot(b.x - a.x, b.z - a.z) || 1
     return { x: p.x + ((b.z - a.z) / l) * 3.9, z: p.z - ((b.x - a.x) / l) * 3.9 }
   }), 0.4, true)

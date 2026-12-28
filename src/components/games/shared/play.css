@@ -938,3 +938,16 @@
 .w-page[data-step='end'] .w-main {
   visibility: hidden;
 }
+
+/* a phone has no keys to explain */
+.play small.c-touch {
+  display: none;
+}
+@media (pointer: coarse) {
+  .play small.c-touch {
+    display: block;
+  }
+  .play small.c-keys {
+    display: none;
+  }
+}

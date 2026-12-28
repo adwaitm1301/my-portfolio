@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Grove } from './grove'
+import { PHONE } from './phone'
 import { heaven, spot, type Heaven, type Hour, type Look, type Surface } from './look'
 
 const FACES = [
@@ -14,13 +15,43 @@ const FACES = [
 const tint = new THREE.Color()
 const vec = new THREE.Vector3()
 
-interface Pile {
-  pos: number[]
-  nor: number[]
-  uv: number[]
-  col: number[]
-  surf: number[]
-  idx: number[]
+/** The corners of one material's shapes, in lists that double in size whenever they are full. */
+class Pile {
+  /** How many corners there are, and how many of them the triangles have used. */
+  n = 0
+  used = 0
+  pos = new Float32Array(192)
+  nor = new Float32Array(192)
+  uv = new Float32Array(128)
+  col = new Float32Array(192)
+  surf = new Float32Array(192)
+  idx = new Uint32Array(96)
+
+  grow() {
+    for (const k of ['pos', 'nor', 'uv', 'col', 'surf'] as const) this[k] = twice(this[k])
+  }
+  face(a: number, b: number, c: number) {
+    if (this.used + 3 > this.idx.length) {
+      const more = new Uint32Array(this.idx.length * 2)
+      more.set(this.idx)
+      this.idx = more
+    }
+    this.idx[this.used++] = a
+    this.idx[this.used++] = b
+    this.idx[this.used++] = c
+  }
+}
+const twice = (a: Float32Array<ArrayBuffer>) => {
+  const more = new Float32Array(a.length * 2)
+  more.set(a)
+  return more
+}
+/** Reading a colour from its name is slow, and the same few hundred come up again and again. */
+const TONES = new Map<string, THREE.Color>()
+const dip = (color: string) => {
+  let c = TONES.get(color)
+  if (!c) TONES.set(color, (c = new THREE.Color(color)))
+  tint.copy(c)
 }
 
 /** Collects shapes by material, so a whole city is a handful of draw calls. */
@@ -37,7 +68,7 @@ export class Blocks {
 
   on(s: Surface) {
     let p = this.piles.get(s)
-    if (!p) this.piles.set(s, (p = { pos: [], nor: [], uv: [], col: [], surf: [], idx: [] }))
+    if (!p) this.piles.set(s, (p = new Pile()))
     this.at = p
     return this
   }
@@ -52,21 +83,34 @@ export class Blocks {
 
   private put(x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, v: number) {
     const p = this.at
-    p.pos.push(x, y, z)
-    p.nor.push(nx, ny, nz)
-    p.uv.push(u, v)
-    p.col.push(tint.r, tint.g, tint.b)
-    p.surf.push(this.rough, this.metal, this.glow)
+    if ((p.n + 1) * 3 > p.pos.length) p.grow()
+    const i = p.n * 3
+    const { pos, nor, uv, col, surf } = p
+    pos[i] = x
+    pos[i + 1] = y
+    pos[i + 2] = z
+    nor[i] = nx
+    nor[i + 1] = ny
+    nor[i + 2] = nz
+    uv[p.n * 2] = u
+    uv[p.n * 2 + 1] = v
+    col[i] = tint.r
+    col[i + 1] = tint.g
+    col[i + 2] = tint.b
+    surf[i] = this.rough
+    surf[i + 1] = this.metal
+    surf[i + 2] = this.glow
+    p.n++
   }
 
   /** `x, z` is the middle of the box and `y` is its foot. */
   box(x: number, y: number, z: number, w: number, h: number, d: number, color: string, yaw = 0) {
-    tint.set(color)
+    dip(color)
     const c = Math.cos(yaw)
     const s = Math.sin(yaw)
     for (const f of FACES) {
       if (f.n[1] < 0 && y <= 0.01) continue
-      const at = this.at.pos.length / 3
+      const at = this.at.n
       const [nx, ny, nz] = f.n
       for (const v of f.v) {
         const a = (v[0] - 0.5) * w
@@ -76,14 +120,15 @@ export class Blocks {
         const flat = ny !== 0
         this.put(px, y + v[1] * h, pz, nx * c - nz * s, ny, nx * s + nz * c, flat ? px : nx ? b + z : a + x, flat ? pz : y + v[1] * h)
       }
-      this.at.idx.push(at, at + 1, at + 2, at, at + 2, at + 3)
+      this.at.face(at, at + 1, at + 2)
+      this.at.face(at, at + 2, at + 3)
     }
     return this
   }
 
   /** Four corners in order. Flat ones always face up. */
   quad(p: number[][], color: string, uv?: number[][]) {
-    tint.set(color)
+    dip(color)
     const [a, b, c] = p
     let n = [
       (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]),
@@ -93,13 +138,13 @@ export class Blocks {
     const l = Math.hypot(...n) || 1
     const flip = n[1] / l < -0.3
     n = n.map((v) => (flip ? -v : v) / l)
-    const at = this.at.pos.length / 3
+    const at = this.at.n
     p.forEach((v, i) => {
       const [u, w] = uv ? uv[i] : Math.abs(n[1]) > 0.5 ? [v[0], v[2]] : [v[0] + v[2], v[1]]
       this.put(v[0], v[1], v[2], n[0], n[1], n[2], u, w)
     })
-    if (flip) this.at.idx.push(at, at + 2, at + 1, at, at + 3, at + 2)
-    else this.at.idx.push(at, at + 1, at + 2, at, at + 2, at + 3)
+    this.at.face(at, at + (flip ? 2 : 1), at + (flip ? 1 : 2))
+    this.at.face(at, at + (flip ? 3 : 2), at + (flip ? 2 : 3))
     return this
   }
 
@@ -133,19 +178,19 @@ export class Blocks {
 
   /** A flat floor inside an outline, seen from above. */
   floor(p: { x: number; z: number }[], y: number, color: string) {
-    tint.set(color)
-    const at = this.at.pos.length / 3
+    dip(color)
+    const at = this.at.n
     for (const v of p) this.put(v.x, y, v.z, 0, 1, 0, v.x, v.z)
     for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(p.map((v) => new THREE.Vector2(v.x, v.z)), [])) {
       const up = (p[j].x - p[i].x) * (p[k].z - p[i].z) < (p[j].z - p[i].z) * (p[k].x - p[i].x)
-      this.at.idx.push(at + i, at + (up ? j : k), at + (up ? k : j))
+      this.at.face(at + i, at + (up ? j : k), at + (up ? k : j))
     }
     return this
   }
 
   /** Any three.js shape, moved into place. `bend` can reshape it on the way, and the colour can depend on where a corner ends up. */
   add(g: THREE.BufferGeometry, color: string | ((v: THREE.Vector3) => string), m?: THREE.Matrix4, bend?: (v: THREE.Vector3) => void) {
-    if (typeof color === 'string') tint.set(color)
+    if (typeof color === 'string') dip(color)
     if (bend) {
       const p = g.getAttribute('position')
       for (let i = 0; i < p.count; i++) {
@@ -157,13 +202,13 @@ export class Blocks {
     const p = g.getAttribute('position')
     const n = g.getAttribute('normal')
     const uv = g.getAttribute('uv')
-    const at = this.at.pos.length / 3
+    const at = this.at.n
     for (let i = 0; i < p.count; i++) {
-      if (typeof color !== 'string') tint.set(color(vec.fromBufferAttribute(p, i)))
+      if (typeof color !== 'string') dip(color(vec.fromBufferAttribute(p, i)))
       this.put(p.getX(i), p.getY(i), p.getZ(i), n.getX(i), n.getY(i), n.getZ(i), uv ? uv.getX(i) : 0, uv ? uv.getY(i) : 0)
     }
-    if (g.index) for (const i of Array.from(g.index.array)) this.at.idx.push(at + i)
-    else for (let i = 0; i < p.count; i++) this.at.idx.push(at + i)
+    const i3 = g.index?.array
+    for (let i = 0; i < (i3?.length ?? p.count); i += 3) this.at.face(at + (i3 ? i3[i] : i), at + (i3 ? i3[i + 1] : i + 1), at + (i3 ? i3[i + 2] : i + 2))
     g.dispose()
     return this
   }
@@ -171,17 +216,19 @@ export class Blocks {
   geometry(s: Surface = 'paint') {
     const p = this.piles.get(s)!
     const g = new THREE.BufferGeometry()
-    g.setAttribute('position', new THREE.Float32BufferAttribute(p.pos, 3))
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(p.nor, 3))
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(p.uv, 2))
-    g.setAttribute('color', new THREE.Float32BufferAttribute(p.col, 3))
-    if (s === 'paint') g.setAttribute('surf', new THREE.Float32BufferAttribute(p.surf, 3))
-    g.setIndex(p.idx)
+    const list = (a: Float32Array, wide: number) => new THREE.BufferAttribute(a.slice(0, p.n * wide), wide)
+    g.setAttribute('position', list(p.pos, 3))
+    g.setAttribute('normal', list(p.nor, 3))
+    g.setAttribute('uv', list(p.uv, 2))
+    g.setAttribute('color', list(p.col, 3))
+    if (s === 'paint') g.setAttribute('surf', list(p.surf, 3))
+    const idx = p.idx.subarray(0, p.used)
+    g.setIndex(new THREE.BufferAttribute(p.n > 65535 ? idx.slice() : new Uint16Array(idx), 1))
     return g
   }
 
   each(f: (s: Surface, g: THREE.BufferGeometry) => void) {
-    for (const [s, p] of this.piles) if (p.idx.length) f(s, this.geometry(s))
+    for (const [s, p] of this.piles) if (p.used) f(s, this.geometry(s))
   }
 }
 export const merge = (g: THREE.BufferGeometry[]) => mergeGeometries(g)
@@ -192,6 +239,10 @@ const size = new THREE.Vector3()
 const UP = new THREE.Vector3(0, 1, 0)
 const ACROSS = new THREE.Vector3(0, 0, 1)
 const tip = new THREE.Quaternion()
+
+/** What to give up on a slow machine, a little at a time: how sharp the picture is, and which of `SPARE` applies.
+    Far-off detail goes first, since it costs the most and is missed the least. */
+const RUNGS = [[1, 0], [1, 1], [0.82, 1], [0.82, 2], [0.66, 2], [0.52, 2]]
 
 /** Scenery is cut into squares this many metres across, and only the squares in view are drawn. */
 const PATCH = 140
@@ -205,39 +256,78 @@ function split(g: THREE.BufferGeometry, side: number) {
   if (idx.count < 6000 && side >= PATCH) return [g]
   const p = g.getAttribute('position').array
   const i3 = idx.array
-  const areas = new Map<number, number[]>()
+  type Square = { i: number; j: number; n: number; l: Uint32Array[] }
+  // which square each triangle is in, then how many there are in each, then the triangles themselves
+  const squares: Square[] = []
+  const own = new Uint16Array(i3.length / 3)
+  let [last, was] = [NaN, 0]
+  const known = new Map<number, number>()
   for (let i = 0; i < i3.length; i += 3) {
     const a = i3[i] * 3
-    const k = Math.floor(p[a] / side) * 4096 + Math.floor(p[a + 2] / side)
-    let l = areas.get(k)
-    if (!l) areas.set(k, (l = []))
-    l.push(i3[i], i3[i + 1], i3[i + 2])
+    const [x, z] = [Math.floor(p[a] / side), Math.floor(p[a + 2] / side)]
+    const k = x * 4096 + z
+    if (k !== last) {
+      last = k
+      was = known.get(k) ?? squares.length
+      if (was === squares.length) {
+        known.set(k, was)
+        squares.push({ i: x, j: z, n: 0, l: [] })
+      }
+    }
+    own[i / 3] = was
+    squares[was].n += 3
   }
-  const done: number[][] = []
-  let small: { i: number; j: number; l: number[] }[] = []
-  const sort = (q: { i: number; j: number; l: number[] }) => void (q.l.length < FEW * 3 ? small.push(q) : done.push(q.l))
-  for (const [k, l] of areas) {
-    const i = Math.floor((k + 2048) / 4096)
-    sort({ i, j: k - i * 4096, l })
+  for (const q of squares) {
+    q.l.push(new Uint32Array(q.n))
+    q.n = 0
   }
+  for (let i = 0; i < i3.length; i += 3) {
+    const q = squares[own[i / 3]]
+    const l = q.l[0]
+    l[q.n++] = i3[i]
+    l[q.n++] = i3[i + 1]
+    l[q.n++] = i3[i + 2]
+  }
+  const done: Square[] = []
+  let small: Square[] = []
+  const sort = (q: Square) => void (q.n < FEW * 3 ? small.push(q) : done.push(q))
+  squares.forEach(sort)
   for (const wide of [2, 4]) {
-    const into = new Map<string, { i: number; j: number; l: number[] }>()
+    const into = new Map<string, Square>()
     for (const q of small) {
       const key = `${Math.floor(q.i / wide)},${Math.floor(q.j / wide)}`
       const to = into.get(key)
-      if (to) for (const n of q.l) to.l.push(n)
-      else into.set(key, q)
+      if (to) {
+        to.l.push(...q.l)
+        to.n += q.n
+      } else into.set(key, q)
     }
     small = []
     into.forEach(sort)
   }
   const box = new THREE.Box3()
-  return [...done, ...small.map((q) => q.l)].map((l) => {
+  const wide = g.getAttribute('position').count > 65535
+  return [...done, ...small].map(({ l, n }) => {
     const q = new THREE.BufferGeometry()
     for (const [name, a] of Object.entries(g.attributes)) q.setAttribute(name, a)
-    q.setIndex(l)
-    box.makeEmpty()
-    for (const i of l) box.expandByPoint(vec.set(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]))
+    const all = wide ? new Uint32Array(n) : new Uint16Array(n)
+    let at = 0
+    for (const part of l) {
+      all.set(part, at)
+      at += part.length
+    }
+    q.setIndex(new THREE.BufferAttribute(all, 1))
+    const { min, max } = box.makeEmpty()
+    for (let i = 0; i < n; i++) {
+      const a = all[i] * 3
+      if (p[a] < min.x) min.x = p[a]
+      if (p[a] > max.x) max.x = p[a]
+      if (p[a + 1] < min.y) min.y = p[a + 1]
+      if (p[a + 1] > max.y) max.y = p[a + 1]
+      if (p[a + 2] < min.z) min.z = p[a + 2]
+      if (p[a + 2] > max.z) max.z = p[a + 2]
+    }
+    q.boundingBox = box.clone()
     q.boundingSphere = box.getBoundingSphere(new THREE.Sphere())
     return q
   })
@@ -334,6 +424,9 @@ export class Shade {
   }
 }
 
+/** How far things are drawn, as a share of the usual, for each step of saving. */
+const SPARE = [1, 0.8, 0.64]
+
 /** Canvas, light, steady 60 Hz steps and a picture that gets coarser before it gets slower. */
 export abstract class Stage {
   readonly scene = new THREE.Scene()
@@ -347,11 +440,11 @@ export abstract class Stage {
   private last = 0
   private owed = 0
   private late = 0
-  private pace = 1 / 60
-  private trial = { left: 0, was: 0 }
-  private settled = false
-  private sharp = 0
-  private ratios: number[]
+  private smooth = 0
+  private rung = 0
+  private tries = 2
+  private patience = 2
+  private top: number
   private watch: ResizeObserver
   /** Scenery that is only drawn from so far away. */
   private veils: { m: THREE.Mesh; at: THREE.Vector3; reach: number; wide: number; top: number; lost: boolean }[] = []
@@ -361,6 +454,8 @@ export abstract class Stage {
   private turnOf = 0
   /** The patch of ground the shadows were last worked out for. */
   private lit = { x: 0, z: 0, half: 0 }
+  /** How much has been given up for speed so far, once a coarser picture was no longer enough: 0, 1 or 2. */
+  protected thrift = 0
 
   constructor(readonly canvas: HTMLCanvasElement, readonly look: Look, hour: Hour, private haze: number) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: 'high-performance' })
@@ -370,9 +465,8 @@ export abstract class Stage {
     r.shadowMap.type = THREE.PCFShadowMap
     // nothing that casts a long shadow moves, so they are drawn once
     r.shadowMap.autoUpdate = false
-    const top = Math.min(1.25, window.devicePixelRatio || 1)
-    this.ratios = [top, top * 0.82, top * 0.66, top * 0.52]
-    r.setPixelRatio(top)
+    this.top = Math.min(PHONE ? 1.1 : 1.25, window.devicePixelRatio || 1)
+    r.setPixelRatio(this.top)
 
     this.sun = new THREE.DirectionalLight()
     this.scene.add(this.sun, this.sun.target)
@@ -388,7 +482,7 @@ export abstract class Stage {
     if (hour === this.hour) return
     this.hour = hour
     this.heaven?.dispose()
-    this.heaven = heaven(this.renderer, hour)
+    this.heaven = heaven(this.renderer, hour, PHONE ? 256 : 768)
     this.renderer.toneMappingExposure = hour.exposure
     this.scene.background = this.heaven.view
     this.scene.environment = this.heaven.light
@@ -414,7 +508,7 @@ export abstract class Stage {
     c.near = 50
     c.far = 1200
     c.updateProjectionMatrix()
-    sun.shadow.mapSize.set(4096, 4096)
+    sun.shadow.mapSize.setScalar(PHONE ? 2048 : 4096)
     sun.shadow.bias = -0.0006
     sun.shadow.normalBias = 0.12
     sun.shadow.radius = 2.4
@@ -438,14 +532,16 @@ export abstract class Stage {
         letGo(geo)
         m.matrixAutoUpdate = false
         if (far < Infinity) {
-          geo.computeBoundingBox()
+          // the squares know their own already: working it out again would go through every corner of the city each time
+          if (!geo.boundingBox) geo.computeBoundingBox()
           this.veils.push({ m, at: geo.boundingSphere!.center, reach: far + geo.boundingSphere!.radius, wide: geo.boundingSphere!.radius, top: geo.boundingBox!.max.y, lost: false })
         }
         m.castShadow = s !== 'asphalt' && s !== 'grass' && s !== 'paving' && s !== 'sand' && s !== 'fence'
         m.receiveShadow = true
         // the ground goes last, so nothing hidden behind a wall is ever shaded
         if (!m.castShadow) m.renderOrder = 1
-        this.fresh.push(m)
+        // a phone has no memory to spare for the far side of town
+        if (!PHONE) this.fresh.push(m)
         g.add(m)
       }
     })
@@ -475,16 +571,18 @@ export abstract class Stage {
     const eye = camera.position
     for (let i = 0; i < veils.length; i++) {
       const v = veils[i]
-      const near = v.at.distanceToSquared(eye) < v.reach * v.reach
+      const reach = v.reach * SPARE[this.thrift]
+      const near = v.at.distanceToSquared(eye) < reach * reach
       // whether something stands in front changes slowly, so only a few are looked at each time
       if (near && (this.jumped || (this.turnOf + i) % 24 === 0)) v.lost = this.behind(eye, v.at, v.wide, v.top)
       v.m.visible = (near && !v.lost) || (!!sunlit && v.m.castShadow && Math.abs(v.at.x - sunlit.x) < sunlit.half + 60 && Math.abs(v.at.z - sunlit.z) < sunlit.half + 60)
     }
     this.turnOf++
     groves.forEach((k, i) => {
-      if ((this.turnOf + i) % 3 === 0 || this.jumped) k.update(camera)
+      if ((this.turnOf + i) % 3 === 0 || this.jumped) k.update(camera, SPARE[this.thrift] * (PHONE ? 0.7 : 1))
       k.shade(sunlit)
     })
+    if (this.jumped) this.settle(1.5)
     this.jumped = false
     for (const m of this.fresh) {
       m.visible = true
@@ -533,7 +631,8 @@ export abstract class Stage {
     this.last = now
     const dt = Math.min(raw, 0.1)
     this.clock += dt
-    this.owed += dt
+    // a slow machine runs a little behind the clock rather than falling further back with every picture
+    this.owed = Math.min(this.owed + dt, 4.5 / 60)
     while (this.owed >= 1 / 60) {
       this.owed -= 1 / 60
       this.step()
@@ -543,23 +642,35 @@ export abstract class Stage {
     this.renderer.render(this.scene, this.camera)
     for (const m of this.fresh) m.frustumCulled = true
     this.fresh.length = 0
-    if (this.settled || this.clock < 2 || raw > 0.25) return
-    this.pace += (raw - this.pace) * 0.05
-    if (this.trial.left && !--this.trial.left && this.pace > this.trial.was * 0.88) {
-      // a coarser picture did not help, so something else sets the pace, such as a battery saver
-      this.settled = true
-      this.renderer.setPixelRatio(this.ratios[--this.sharp])
-      this.resize()
-      return
+    this.keepUp(raw)
+  }
+
+  /** Give a little up when pictures keep coming late, and ask for it back after a long smooth stretch. */
+  private keepUp(raw: number) {
+    if (this.clock < this.patience || raw > 0.25) return
+    const late = raw > 0.021
+    this.late = late ? this.late + 1 : Math.max(0, this.late - 0.4)
+    this.smooth = late ? Math.max(0, this.smooth - 20) : this.smooth + 1
+    if (this.late > 24 && this.rung < RUNGS.length - 1) this.climb(1)
+    else if (this.smooth > 900 && this.rung && this.tries) {
+      this.tries--
+      this.climb(-1)
     }
-    if (this.trial.left) return
-    this.late = raw > 0.021 && raw < 0.25 ? this.late + 1 : Math.max(0, this.late - 0.4)
-    if (this.late > 24 && this.sharp < this.ratios.length - 1) {
-      this.late = 0
-      this.trial = { left: 100, was: this.pace }
-      this.renderer.setPixelRatio(this.ratios[++this.sharp])
+  }
+  private climb(by: number) {
+    this.rung += by
+    this.late = this.smooth = 0
+    const [ratio, thrift] = RUNGS[this.rung]
+    this.thrift = thrift
+    if (this.renderer.getPixelRatio() !== this.top * ratio) {
+      this.renderer.setPixelRatio(this.top * ratio)
       this.resize()
     }
+    this.settle(1)
+  }
+  /** Things are bound to stutter for the next few seconds, so do not judge by them. */
+  protected settle(seconds: number) {
+    this.patience = Math.max(this.patience, this.clock + seconds)
   }
 
   dispose() {

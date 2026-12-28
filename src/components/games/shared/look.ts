@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { PHONE } from './phone'
 
 export interface Hour {
   sun: THREE.Vector3
@@ -129,6 +130,9 @@ function roam<M extends THREE.Material>(m: M, k: number, bright = 1) {
   return m
 }
 
+/** Dents and shine only show up close and on a big screen. */
+const wanted = (n: string) => !PHONE || !/^(?!water).*_[nr]$/.test(n)
+
 const FILES = {
   ground: ['asphalt_c', 'asphalt_n', 'asphalt_r', 'grass_c', 'plaster_c', 'plaster_n', 'leaf'],
   city: ['paving_c', 'paving_n', 'water_n', 'frond', 'shops_c', 'shops_e', ...['a', 'b', 'c'].flatMap((s) => ['c', 'e', 'r', 'n'].map((k) => `face_${s}_${k}`))],
@@ -143,10 +147,10 @@ export class Look {
     const look = new Look()
     const loader = new THREE.TextureLoader()
     await Promise.all(
-      [...FILES.ground, ...(city ? FILES.city : [])].map(async (n) => {
+      [...FILES.ground, ...(city ? FILES.city : [])].filter(wanted).map(async (n) => {
         const t = await loader.loadAsync(`/textures/${n}.webp`)
         t.wrapS = t.wrapT = THREE.RepeatWrapping
-        t.anisotropy = /_[nr]$/.test(n) ? 2 : 8
+        t.anisotropy = PHONE || /_[nr]$/.test(n) ? 2 : 8
         if (n.endsWith('_c') || n.endsWith('_e') || n === 'leaf' || n === 'frond') t.colorSpace = THREE.SRGBColorSpace
         look.t[n] = t
       }),
@@ -190,7 +194,7 @@ export class Look {
     // the same green, for treetops and hedges, which throw shadows
     m.canopy = roam(soft(t.grass_c), 0.6, 1.12)
     m.plaster = make('plaster', 7, 0.5)
-    m.sand = roam(soft(t.plaster_c, { normalMap: t.plaster_n, normalScale: new THREE.Vector2(0.5, 0.5) }), 0.9)
+    m.sand = roam(soft(t.plaster_c, t.plaster_n && { normalMap: t.plaster_n, normalScale: new THREE.Vector2(0.5, 0.5) }), 0.9)
     const foliage = (map: THREE.Texture) => {
       const f = soft(map, { alphaTest: 0.3, side: THREE.DoubleSide })
       // leaves are lit by where they sit on the tree, not by which way each card happens to face
@@ -228,10 +232,10 @@ export class Look {
 /** Open water: ripples, the real sky mirrored in them, and the sun's path. */
 export function sea(normal: THREE.Texture, sky: THREE.CubeTexture, density: number, hour: Hour) {
   const mat = new THREE.ShaderMaterial({
-    uniforms: { map: { value: normal }, cube: { value: sky }, sun: { value: hour.sun }, t: { value: 0 }, cube2: { value: sky }, k: { value: 0 }, dim: { value: 0 }, day: { value: hour.day }, haze: { value: hour.haze }, density: { value: density } },
+    uniforms: { map: { value: normal }, cube: { value: sky }, sun: { value: hour.sun }, t: { value: 0 }, dim: { value: 0 }, day: { value: hour.day }, haze: { value: hour.haze }, density: { value: density } },
     vertexShader: 'varying vec3 w; void main(){ vec4 p = modelMatrix * vec4(position,1.); w = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
     fragmentShader: /* glsl */ `
-      uniform sampler2D map; uniform samplerCube cube, cube2; uniform vec3 sun, haze; uniform float t, density, day, k, dim; varying vec3 w;
+      uniform sampler2D map; uniform samplerCube cube; uniform vec3 sun, haze; uniform float t, density, day, dim; varying vec3 w;
       vec2 rip(vec2 p){ return texture2D(map, p).xy * 2. - 1.; }
       void main(){
         vec3 v = cameraPosition - w; float far = length(v); v /= far;
@@ -242,7 +246,7 @@ export function sea(normal: THREE.Texture, sky: THREE.CubeTexture, density: numb
         float f = .02 + .98 * pow(1. - max(dot(N, v), 0.), 5.);
         vec3 deep = mix(vec3(.020,.052,.066), vec3(.012,.10,.16), day) + vec3(.05,.045,.03) * max(n.x, 0.);
         deep *= 1. - .7 * dim;
-        vec3 c = mix(deep, min(mix(textureCube(cube, r).rgb, textureCube(cube2, r).rgb, k), vec3(3.)), f);
+        vec3 c = mix(deep, min(textureCube(cube, r).rgb, vec3(3.)), f);
         c += vec3(9.,5.2,2.4) * pow(max(dot(normalize(r), sun), 0.), 260.) * (.25 + f) * (1. - .93 * dim);
         c = mix(haze, c, exp(-density*density*far*far*.55));
         gl_FragColor = vec4(c, 1.);

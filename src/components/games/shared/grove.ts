@@ -96,35 +96,36 @@ export class Grove {
   }
 
   /** Bring on whatever the camera can see. The margin covers the few frames until the next call. */
-  update(camera: THREE.PerspectiveCamera) {
+  update(camera: THREE.PerspectiveCamera, share = 1) {
     const e = camera.matrixWorld.elements
     const { x, y, z } = camera.position
     const flat = Math.hypot(e[8], e[10])
-    const [fx, fz] = [-e[8] / (flat || 1), -e[10] / (flat || 1)]
+    const fx = -e[8] / (flat || 1), fz = -e[10] / (flat || 1)
     const wide = Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect) + 0.3
     // looking steeply down, everything around is in view
     const edge = flat < 0.75 ? -2 : Math.cos(Math.min(3.1, wide))
     for (const t of this.tiers) t.n = 0
-    const { spots, tones, tiers, far } = this
+    const { spots, tones, tiers } = this
+    const far = this.far * share
     const r = Math.ceil(far / CELL)
-    const [ci, cj] = [Math.floor(x / CELL), Math.floor(z / CELL)]
+    const ci = Math.floor(x / CELL), cj = Math.floor(z / CELL)
     for (let i = ci - r; i <= ci + r; i++)
       for (let j = cj - r; j <= cj + r; j++) {
         const cell = this.cells.get(key(i, j))
         if (!cell) continue
-        const [mx, mz] = [(i + 0.5) * CELL - x, (j + 0.5) * CELL - z]
+        const mx = (i + 0.5) * CELL - x, mz = (j + 0.5) * CELL - z
         const md = Math.hypot(mx, mz)
         if (md > far + CELL * 0.71) continue
         // the whole square is behind us
         if (md > CELL && mx * fx + mz * fz < edge * md - CELL * 0.71) continue
         for (const k of cell) {
           const o = k * 16
-          const [dx, dz, dy] = [spots[o + 12] - x, spots[o + 14] - z, spots[o + 13] - y]
+          const dx = spots[o + 12] - x, dz = spots[o + 14] - z, dy = spots[o + 13] - y
           const flat = Math.sqrt(dx * dx + dz * dz)
           if (flat > 14 && dx * fx + dz * fz < edge * flat) continue
           const d = Math.sqrt(flat * flat + dy * dy)
           for (const t of tiers) {
-            if (d > t.reach || t.n >= t.most) continue
+            if (d > t.reach * share || t.n >= t.most) continue
             const n = t.n++
             for (const p of t.parts) {
               const a = p.instanceMatrix.array as Float32Array

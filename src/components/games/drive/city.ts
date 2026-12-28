@@ -52,7 +52,7 @@ export const LINK: P[] = (() => {
     for (let s = 0; s < 14; s++) {
       const t = s / 14
       const f = (k: 0 | 1) => {
-        const [a, b, c, d] = [ctrl[i][k], ctrl[i + 1][k], ctrl[i + 2][k], ctrl[i + 3][k]]
+        const a = ctrl[i][k], b = ctrl[i + 1][k], c = ctrl[i + 2][k], d = ctrl[i + 3][k]
         return 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t)
       }
       out.push({ x: f(0), z: f(1) })
@@ -346,7 +346,7 @@ const COLUMNS: [(z: number) => number, (z: number) => number][] = [
 ]
 /** Every block between the roads. */
 export const PLOTS: P[][] = STREETS.slice(0, -1).flatMap((s, k) => {
-  const [a, b] = [s + KERB_S, STREETS[k + 1] - KERB_S]
+  const a = s + KERB_S, b = STREETS[k + 1] - KERB_S
   return COLUMNS.map(([west, east]) => soften([...along(west, a, b), { x: east(b), z: b }, { x: east(a), z: a }], 3, true))
 })
 

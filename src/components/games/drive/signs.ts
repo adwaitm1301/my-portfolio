@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { Blocks } from '../shared/kit'
 import type { Look } from '../shared/look'
+import { PHONE } from '../shared/phone'
 
 /* Lettering and painted walls for the suburbs. Every shop, film and slogan here is made up. */
 
@@ -8,6 +9,8 @@ import type { Look } from '../shared/look'
 export type Cell = [number, number, number, number]
 type Brush = CanvasRenderingContext2D
 const [SIDE, TALL] = [3072, 4096]
+/** Phones get the sheet at half the size, which is a quarter of the memory. */
+const SHARE = PHONE ? 0.5 : 1
 
 /** All the boards on one big sheet, so a whole street of them is drawn in one go. */
 export class Signs {
@@ -20,12 +23,13 @@ export class Signs {
 
   constructor(look: Look, private font: string) {
     const cv = document.createElement('canvas')
-    cv.width = SIDE
-    cv.height = TALL
+    cv.width = SIDE * SHARE
+    cv.height = TALL * SHARE
     this.c = cv.getContext('2d')!
+    this.c.scale(SHARE, SHARE)
     this.map = new THREE.CanvasTexture(cv)
     this.map.colorSpace = THREE.SRGBColorSpace
-    this.map.anisotropy = 8
+    this.map.anisotropy = PHONE ? 2 : 8
     look.hang('signs', this.map, new THREE.MeshStandardMaterial({ map: this.map, emissive: '#ffffff', emissiveMap: this.map, emissiveIntensity: 0.55, vertexColors: true, roughness: 0.7 }))
   }
 

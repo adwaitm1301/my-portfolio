@@ -141,7 +141,7 @@ export class Guide {
   private q = new THREE.Quaternion()
 
   constructor(scene: THREE.Scene) {
-    const [w, l, t] = [1.5, 1.9, 1.9]
+    const w = 1.5, l = 1.9, t = 1.9
     const g = new THREE.BufferGeometry()
     // an arrowhead without a shaft
     g.setAttribute('position', new THREE.Float32BufferAttribute([l, 0, 0, l - t, 0, 0, -l, 0, w, l, 0, 0, -l, 0, w, 0, 0, w, l, 0, 0, -l, 0, -w, l - t, 0, 0, l, 0, 0, 0, 0, -w, -l, 0, -w], 3))
@@ -219,9 +219,9 @@ export class Guide {
       const from = Math.ceil((this.s + START - slide) / EVERY) * EVERY + slide
       for (let s = from; s < end - 2 && n < MOST; s += EVERY) {
         while (k < w.length - 2 && w[k + 1].s < s) k++
-        const [p, q] = [w[k], w[k + 1]]
+        const p = w[k], q = w[k + 1]
         const t = Math.min(1, (s - p.s) / (q.s - p.s || 1))
-        const [x, z] = [p.x + (q.x - p.x) * t, p.z + (q.z - p.z) * t]
+        const x = p.x + (q.x - p.x) * t, z = p.z + (q.z - p.z) * t
         const y = L.lift(x, z)
         const rise = L.lift(x + Math.cos(q.a) * 1.5, z + Math.sin(q.a) * 1.5) - y
         const big = Math.min(1, (s - this.s - START + EVERY) / EVERY, (MOST * EVERY - (s - this.s)) / 60)

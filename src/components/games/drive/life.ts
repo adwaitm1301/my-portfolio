@@ -164,7 +164,7 @@ export class Match {
           const a = PI / 2 + (this.r() - 0.5) * (this.r() < 0.25 ? 4.6 : 2.4)
           const v = 7 + this.r() * 10
           Object.assign(ball, { vx: cos(a) * v, vz: sin(a) * v, vy: this.r() < 0.4 ? 5 + this.r() * 3 : 1 + this.r() * 2 })
-          const [x, z] = [clamp(ball.x + ball.vx * 1.3, 61, 84), clamp(ball.z + ball.vz * 1.3, 51, 85)]
+          const x = clamp(ball.x + ball.vx * 1.3, 61, 84), z = clamp(ball.z + ball.vz * 1.3, 51, 85)
           this.chaser = men.filter((_, i) => i > 4 || i === 2 || i === 3).reduce((p, q) => (hypot(p.x - x, p.z - z) < hypot(q.x - x, q.z - z) ? p : q))
           this.runs = v > 9.5 ? 1 : 0
           this.turn('hit')
@@ -180,7 +180,7 @@ export class Match {
           ball.vx *= k
           ball.vz *= k
         }
-        const [x, z] = [clamp(ball.x, 60.7, 84.3), clamp(ball.z, 50.7, 85.4)]
+        const x = clamp(ball.x, 60.7, 84.3), z = clamp(ball.z, 50.7, 85.4)
         if (x !== ball.x || z !== ball.z) Object.assign(ball, { x, z, vx: 0, vz: 0 })
         if (t < 0.4) striker.phase = 0.6 + t
         else if (this.runs) {
@@ -275,7 +275,7 @@ export class Flock {
 
   private spot(b: Bird) {
     const s = SITES[this.site]
-    const [a, d] = [this.r() * 6.28, Math.sqrt(this.r()) * (this.site === 2 ? 1.5 : 2.3)]
+    const a = this.r() * 6.28, d = Math.sqrt(this.r()) * (this.site === 2 ? 1.5 : 2.3)
     b.tx = s.x + cos(a) * d * (this.site === 2 ? 0.8 : 1)
     b.tz = s.z + sin(a) * d * (this.site === 2 ? 1.7 : 1)
   }
@@ -442,7 +442,7 @@ export class Herd {
       Object.assign(p.was, { x: p.x, z: p.z, a: p.a, y: p.y })
       p.t += dt
       c.left -= dt
-      const [dx, dz] = [c.tx - p.x, c.tz - p.z]
+      const dx = c.tx - p.x, dz = c.tz - p.z
       const d = hypot(dx, dz)
       let v = 0
       if (d > 0.3) {
@@ -462,7 +462,7 @@ export class Herd {
         for (let i = 0; i < 8; i++) {
           const k = 2 + r() * 3
           const a = p.a + (r() - 0.5) * (0.7 + i * 0.7)
-          const [x, z] = [p.x + cos(a) * k, p.z + sin(a) * k]
+          const x = p.x + cos(a) * k, z = p.z + sin(a) * k
           if (C.nearestRoad(x, z).d > 5.2 || !free(x, z, 11)) continue
           Object.assign(c, { tx: x, tz: z })
           break

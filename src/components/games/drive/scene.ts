@@ -5,16 +5,15 @@ import { Blocks, Stage, Wheel } from '../shared/kit'
 import { Grove } from '../shared/grove'
 import { Nearby } from '../shared/nearby'
 import { house } from '../shared/house'
-import { DUSK, GLOW, sea, spot, type Look } from '../shared/look'
+import { DUSK, sea, spot, type Look } from '../shared/look'
 import { carShape, palmShape, path, place, slab, treeShape, wheelShape } from '../shared/models'
+import { PHONE } from '../shared/phone'
 import { clamp, rng } from '../shared/rand'
 import * as C from './city'
 import { slope } from './puppets'
 import { Ambience } from './ambience'
 import { buildDecor } from './decor'
 import { buildPandal, Festival } from './festival'
-import { Rain } from './rain'
-import { Sky } from './sky'
 import { atAirport, FIELDS, Flights } from './flights'
 import { atStation, TIME, type Halt } from './network'
 import { Ride, type Trip } from './ride'
@@ -54,26 +53,29 @@ interface Events {
   dark(on: boolean): void
   /** Somebody wants to know where the trains go from here. */
   trains(from: string): void
-  weather(raining: boolean): void
+  /** How much of the town is up, from 0 to 1. */
+  growing(share: number): void
   /** The whole town is up, so the map can be drawn. */
   built(plan: Plan): void
-  frame(f: { seen: ReadonlySet<string>; step: string; station: string; time: string; angle: number | null; far: number; target: string; turn: string; way: Leg[] | null; speed: number; clock: string; x: number; z: number; a: number }): void
+  frame(f: { seen: ReadonlySet<string>; step: string; station: string; angle: number | null; far: number; target: string; turn: string; way: Leg[] | null; speed: number; clock: string; x: number; z: number; a: number }): void
 }
 const DT = 1 / 60
 const STILL = { turn: 0, gas: 0, hand: false }
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
-const HAZE = 0.00165
+/** How bright the street lamps are. */
+const LAMPS = 0.7
+const HAZE = PHONE ? 0.0027 : 0.00165
 /** Everything a cab can run into, sorted by where it is. */
 const SOLID = new Nearby<C.Box>()
 for (const b of [...C.SOLID, ...C.FURNITURE, ...C.ENDS, ...C.CAB_ONLY]) {
-  const [c, s] = [Math.abs(Math.cos(b.a ?? 0)), Math.abs(Math.sin(b.a ?? 0))]
-  const [rx, rz] = [(b.w * c + b.d * s) / 2, (b.w * s + b.d * c) / 2]
+  const c = Math.abs(Math.cos(b.a ?? 0)), s = Math.abs(Math.sin(b.a ?? 0))
+  const rx = (b.w * c + b.d * s) / 2, rz = (b.w * s + b.d * c) / 2
   SOLID.add(b, b.x - rx, b.x + rx, b.z - rz, b.z + rz)
 }
 const POSTS = new Nearby<C.P & { r: number }>()
 for (const p of C.POSTS) POSTS.add(p, p.x, p.x, p.z, p.z)
 /** How far off things are still drawn: whole buildings, what hangs on them, and what stands on the pavement. */
-const [FAR, MID, CLOSE] = [1100, 270, 140]
+const [FAR, MID, CLOSE] = PHONE ? [480, 150, 80] : [1100, 270, 140]
 const palms = (seed: number) => [{ shape: palmShape(seed), reach: 75 }, { shape: palmShape(seed, 9, 2), reach: 520 }]
 const trees = (seed: number) => [{ shape: treeShape(seed), reach: 60 }, { shape: treeShape(seed, 11, 1.45), reach: 210 }, { shape: treeShape(seed, 5, 2), reach: 650 }]
 /** Who is waiting at which stop. */
@@ -83,7 +85,6 @@ export class DriveScene extends Stage {
   readonly wheel = new Wheel()
   readonly sound = new Sound()
   private around: Ambience | null = null
-  private rain: Rain
   private festival: Festival
   private neon: (night: number) => void = () => {}
   private muted = false
@@ -105,13 +106,17 @@ export class DriveScene extends Stage {
   /** The station within reach, looked up now and then. */
   private near2 = ''
   private look2 = 0
-  private sky: Sky
   private station: Station
   private coaches!: THREE.BufferGeometry[][]
   private pools!: THREE.InstancedMesh
-  private shaded = DUSK.sun.clone()
   /** There is still some of the suburbs to put up. */
   private busy = true
+  /** The player is waiting for the rest of it. */
+  private keen = false
+  private grown = 0
+  /** The rest of the city moves in every other step, twice as far, on machines that are short of time. */
+  private beat = 0
+  private halved = false
   view: View = { phase: 'intro', done: [], fare: null, card: null, task: '' }
 
   private cab = new THREE.Group()
@@ -157,10 +162,8 @@ export class DriveScene extends Stage {
 
   constructor(canvas: HTMLCanvasElement, look: Look, private font: string, private on: Events, private calm: boolean) {
     super(canvas, look, DUSK, HAZE)
-    this.sky = new Sky(this.renderer, this.scene, this.sun, this.heaven)
-    this.hour = this.sky.now
-    this.sea = sea(look.tex('water_n'), this.heaven.view, HAZE, this.sky.now)
-    this.rain = new Rain(this.scene)
+    this.sea = sea(look.tex('water_n'), this.heaven.view, HAZE, DUSK)
+    this.sea.uniforms.dim.value = DUSK.night
     this.ground()
     this.houses()
     this.landmarks()
@@ -234,6 +237,7 @@ export class DriveScene extends Stage {
     this.north = new North({ scene: this.scene, mesh: (b, far, side) => this.mesh(b, far, side), plant: (...g) => this.plant(...g) }, look, font, this.sea, this.crowd)
     this.foot = new OnFoot(this.crowd, this.wheel, (x, z, nx, nz) => this.inTheWay(x, z, nx, nz))
     this.guide = new Guide(this.scene)
+    this.lamps()
     this.flights = new Flights(this.scene, look.m.paint, font)
     this.ride = new Ride(this.scene, look.m.paint, this.crowd, this.foot.body, font, calm, {
       halt: (trip, i) => {
@@ -261,7 +265,7 @@ export class DriveScene extends Stage {
       if (!this.muted) this.around?.announce(line.replace(':', '.'))
     }
     this.traffic.hidden = this.crowd.hidden = this.hidden
-    this.cast = new Cast(this.scene, this.crowd, this.traffic, this.life, this.sky.now.sun, HAZE, font)
+    this.cast = new Cast(this.scene, this.crowd, this.traffic, this.life, DUSK.sun, HAZE, font)
     for (const f of C.FARES) {
       const g = this.beam(f.color, stops[f.id].name)
       g.position.set(f.at.x, 0, f.at.z)
@@ -351,7 +355,7 @@ export class DriveScene extends Stage {
 
     // the sea wall, open where the bridge comes in
     const wall = (z: number, z2: number) => {
-      const [a, c] = [C.coast(z), C.coast(z2)]
+      const a = C.coast(z), c = C.coast(z2)
       const l = Math.hypot(c - a, z2 - z)
       const yaw = Math.atan2(z2 - z, c - a)
       b.on('plaster').box((a + c) / 2 + 0.3, 0, (z + z2) / 2, l + 0.1, 0.62, 0.7, stone, yaw).box((a + c) / 2 + 0.3, 0.62, (z + z2) / 2, l + 0.1, 0.1, 0.86, '#e9e0d4', yaw)
@@ -365,7 +369,7 @@ export class DriveScene extends Stage {
     }
     for (let z = C.NORTH; z < C.SOUTH; z += 4) {
       const z2 = Math.min(z + 4, C.SOUTH)
-      const [a, c] = [C.coast(z), C.coast(z2)]
+      const a = C.coast(z), c = C.coast(z2)
       b.on('plaster').box((a + c) / 2 - 0.2, -3, (z + z2) / 2, 4.2, 3, 0.8, '#8f867f', Math.atan2(z2 - z, c - a))
       // tetrapods, dumped the way they really are
       for (let k = 0; k < 2; k++) {
@@ -388,7 +392,7 @@ export class DriveScene extends Stage {
     t.on('paint').finish(0.55)
     const clear = (z: number, room: number) => C.STREETS.every((s) => Math.abs(s - z) > room)
     const mark = (x: number, z: number, w: number, d: number, yaw = 0) => {
-      const [c, s] = [Math.cos(yaw), Math.sin(yaw)]
+      const c = Math.cos(yaw), s = Math.sin(yaw)
       t.quad([[-w, -d], [w, -d], [w, d], [-w, d]].map(([u, v]) => [x + u * c - v * s, 0.105, z + u * s + v * c]), '#d9d5cb')
     }
     const tilt = (z: number) => -Math.atan2(C.marine(z + 1) - C.marine(z - 1), 2)
@@ -490,7 +494,7 @@ export class DriveScene extends Stage {
   }
 
   private houses() {
-    const [b, t, s] = [new Blocks(), new Blocks(), new Blocks()]
+    const b = new Blocks(), t = new Blocks(), s = new Blocks()
     stalls(s, C.STALLS)
     chair(s)
     const r = rng(11)
@@ -529,10 +533,10 @@ export class DriveScene extends Stage {
       else if (ashore(q)) q = cut(q, p)
       const t = Math.atan2(q.z - p.z, q.x - p.x)
       const l = Math.hypot(q.x - p.x, q.z - p.z) + 0.25
-      const [mx, mz] = [(p.x + q.x) / 2, (p.z + q.z) / 2]
+      const mx = (p.x + q.x) / 2, mz = (p.z + q.z) / 2
       b.on('plaster').box(mx, -1.1, mz, l, 1.15, 15.6, '#cfc6bd', t)
       for (const s of [-1, 1]) {
-        const [bx, bz] = [mx - Math.sin(t) * s * 7.45, mz + Math.cos(t) * s * 7.45]
+        const bx = mx - Math.sin(t) * s * 7.45, bz = mz + Math.cos(t) * s * 7.45
         b.box(bx, 0, bz, l, 0.72, 0.4, pale, t)
         b.on('paint').finish(0.35, 0.8).box(bx, 0.98, bz, l, 0.09, 0.09, '#9da0a6', t).box(bx, 0.7, bz, 0.09, 0.3, 0.09, '#9da0a6', t)
         b.on('plaster')
@@ -596,7 +600,7 @@ export class DriveScene extends Stage {
     b.add(new THREE.SphereGeometry(4.6, 28, 12, 0, 6.3, 0, 1.5), stone, place(G.x, 21.2, G.z, 0, 0, 0, 1, 0.72, 1))
     for (const s of [-1, 1])
       for (const o of [-1, 1]) {
-        const [x, z] = [G.x + o * 4.7, G.z + s * 6.7]
+        const x = G.x + o * 4.7, z = G.z + s * 6.7
         b.add(new THREE.CylinderGeometry(0.95, 1.15, 23.4, 8), stone, place(x, 11.7, z))
         for (const y of [6, 12, 18.6, 23.2]) b.add(new THREE.CylinderGeometry(1.35, 1.2, 0.45, 8), trim, place(x, y, z))
         for (let k = 0; k < 8; k++) b.add(new THREE.CylinderGeometry(0.1, 0.1, 1.5, 5), stone, place(x + Math.cos(k * 0.785) * 0.85, 24.1, z + Math.sin(k * 0.785) * 0.85))
@@ -655,7 +659,7 @@ export class DriveScene extends Stage {
     // the elevated railway
     b.on('plaster')
     for (const p of C.PILLARS) b.add(new THREE.CylinderGeometry(0.95, 1.05, 6.8, 16), '#c9bfb5', place(p.x, 3.4, p.z)).add(slab(path([[-3.5, 7.7], [-3.5, 7.2], [-1, 6.2], [1, 6.2], [3.5, 7.2], [3.5, 7.7]]), 2, 0.1), '#c9bfb5', place(p.x, 0, p.z))
-    const [mid, long] = [(C.METRO.z2 + C.NORTH) / 2, C.METRO.z2 - C.NORTH]
+    const mid = (C.METRO.z2 + C.NORTH) / 2, long = C.METRO.z2 - C.NORTH
     b.box(C.RAIL, 7.6, mid, 6.4, 0.4, long, '#c4bbb1').box(C.RAIL, 8, mid, 8.8, 0.35, long, '#cfc6bd')
     for (const s of [-1, 1]) b.box(C.RAIL + s * 4.3, 8, mid, 0.2, 1.25, long, '#ddd4ca')
     b.on('paint').finish(0.3, 0.85)
@@ -834,7 +838,6 @@ export class DriveScene extends Stage {
   }
   private getOn(trip: Trip) {
     this.ride.board(trip)
-    this.rain.covered = true
     this.camera.near = 0.2
     const end = trip.line.halts[trip.line.loop ? 0 : trip.line.halts.length - 1].name
     this.set({ task: trip.line.kind === 'metro' ? trip.line.name : `${end} local` })
@@ -856,7 +859,6 @@ export class DriveScene extends Stage {
   private alight(h: Halt) {
     this.ride.leave()
     this.rest = []
-    this.rain.covered = false
     this.camera.near = 0.5
     this.camera.layers.set(0)
     this.ashore(h.out, h.name)
@@ -876,7 +878,7 @@ export class DriveScene extends Stage {
     if (this.ride.trip) {
       this.ride.leave()
       this.rest = []
-      this.rain.covered = this.foot.held = false
+      this.foot.held = false
       this.camera.near = 0.5
       this.camera.layers.set(0)
       this.set({ task: '' })
@@ -898,7 +900,7 @@ export class DriveScene extends Stage {
       const d = Math.hypot(o.x - nx, o.z - nz)
       return d < room && d < Math.hypot(o.x - x, o.z - z)
     }
-    const [c, s] = [Math.cos(this.a), Math.sin(this.a)]
+    const c = Math.cos(this.a), s = Math.sin(this.a)
     if ([1.1, -1.1].some((o) => closer({ x: this.x + c * o, z: this.z + s * o }, 1.3))) return true
     return this.traffic.rigs.some((g) => closer(g, 1.5))
   }
@@ -911,44 +913,27 @@ export class DriveScene extends Stage {
   }
 
   start() {
-    while (this.busy) this.grow()
     this.sound.wake()
+    if (this.busy) {
+      this.keen = true
+      return
+    }
     if (!this.around && this.sound.context) this.around = new Ambience(this.sound.context)
     this.wheel.clear()
+    this.settle(3)
     this.set({ phase: 'drive' })
   }
 
   /** One more district, and the shadows again once they are all up. */
   private grow() {
     this.busy = this.north.build()
+    this.on.growing((this.grown = Math.max(this.grown, this.north.share)))
     if (this.busy) return
     pave()
+    this.north.neon(DUSK.night)
     this.shade(165, -12, 325)
     this.on.built(this.north.stock)
-  }
-
-  /** Call the clouds in, or send them away. */
-  monsoon() {
-    this.weather(this.rain.toggle())
-  }
-
-  private weather(raining: boolean) {
-    this.on.weather(raining)
-    this.on.say(raining ? 'Here comes the monsoon.' : 'The rain is letting up.')
-  }
-
-  /** Everything the rain touches. */
-  private soak() {
-    const { wet } = this.rain
-    this.sky.cloud(wet)
-    ;(this.scene.fog as THREE.FogExp2).density = HAZE * (1 + 1.5 * wet)
-    this.cast.wet = wet
-    for (const [s, gloss] of [['asphalt', 0.78], ['paving', 0.6]] as const) {
-      const m = this.look.m[s]
-      m.roughness = 1 - gloss * wet
-      m.envMapIntensity = 1 + 2.2 * wet
-      m.color.setScalar(1 - 0.38 * wet)
-    }
+    if (this.keen) this.start()
   }
 
   mute(m: boolean) {
@@ -956,44 +941,13 @@ export class DriveScene extends Stage {
     if (m) window.speechSynthesis?.cancel()
   }
 
-  skipTime() {
-    this.sky.skip()
-  }
-
-  /** Move the sun on, and everything that depends on how dark it is. */
-  private daylight(dt: number) {
-    const { sky } = this
-    sky.step(dt)
-    const { now } = sky
-    if (this.rain.step(dt, this.camera.position)) this.weather(this.rain.raining)
-    this.soak()
-    this.renderer.toneMappingExposure = now.exposure
-    // the long shadows are a picture, taken again when the sun has moved far enough
-    if (this.shaded.angleTo(now.sun) > 0.1) {
-      this.shaded.copy(now.sun)
-      this.shade(165, -12, 325)
-    }
-    slope(now.sun)
-    const u = this.sea.uniforms
-    u.cube.value = sky.views[sky.from]
-    u.cube2.value = sky.views[sky.to]
-    u.k.value = sky.k
-    u.day.value = now.day
-    u.dim.value = Math.max(now.night, this.rain.wet * 0.9)
-    GLOW.value = 0.3 + sky.wins * 0.7
-    for (const s of ['faceA', 'faceB', 'faceC', 'glass', 'shops', 'signs'] as const) {
-      const m = this.look.m[s]
-      m.userData.full ??= m.emissiveIntensity
-      m.emissiveIntensity = m.userData.full * sky.wins
-    }
-    ;(this.halos.material as THREE.PointsMaterial).opacity = sky.lamps
-    this.halos.visible = sky.lamps > 0.02
-    this.neon(now.night)
-    this.north.neon(now.night)
-    ;(this.pools.material as THREE.MeshBasicMaterial).opacity = sky.lamps * (0.15 + now.night * 0.85)
-    this.pools.visible = sky.lamps > 0.02
-    ;(this.pools.material as THREE.MeshBasicMaterial).opacity *= 1 + this.rain.wet * 0.8
-    ;(this.beamLight.material as THREE.MeshBasicMaterial).opacity = 0.15 + sky.lamps * 0.3 + now.night * 0.35
+  /** It is always early evening: the lamps are on and there is still some light in the sky. */
+  private lamps() {
+    slope(DUSK.sun)
+    this.neon(DUSK.night)
+    ;(this.halos.material as THREE.PointsMaterial).opacity = LAMPS
+    ;(this.pools.material as THREE.MeshBasicMaterial).opacity = LAMPS * (0.15 + DUSK.night * 0.85)
+    ;(this.beamLight.material as THREE.MeshBasicMaterial).opacity = 0.15 + LAMPS * 0.3 + DUSK.night * 0.35
   }
 
   /** Somebody at the kerb beside a stop, arm out. */
@@ -1155,17 +1109,17 @@ export class DriveScene extends Stage {
 
   /** The hills of the national park hide a good deal of the city from the rest of it. */
   protected behind(eye: THREE.Vector3, at: THREE.Vector3, wide: number, top: number) {
-    const [dx, dz] = [at.x - eye.x, at.z - eye.z]
+    const dx = at.x - eye.x, dz = at.z - eye.z
     const d = Math.hypot(dx, dz)
     if (d < wide + 120 || Math.min(eye.z, at.z) > -924 || Math.min(eye.x, at.x) > 726 || Math.max(eye.x, at.x) < 222) return false
     const long = d - wide
     // every line of sight to its top has to be cut off, from one edge to the other
     for (const o of [0, -1, 1, -0.5, 0.5]) {
-      const [ex, ez] = [at.x - (dz / d) * wide * o, at.z + (dx / d) * wide * o]
+      const ex = at.x - (dz / d) * wide * o, ez = at.z + (dx / d) * wide * o
       let shut = false
       for (let s = 24; s < long && !shut; s += 12) {
         const t = s / d
-        const [x, z] = [eye.x + (ex - eye.x) * t, eye.z + (ez - eye.z) * t]
+        const x = eye.x + (ex - eye.x) * t, z = eye.z + (ez - eye.z) * t
         shut = x > 222 && x < 726 && L.inPark(x, z) && L.hill(x, z) > eye.y + (top + 2 - eye.y) * t + 1
       }
       if (!shut) return false
@@ -1177,14 +1131,14 @@ export class DriveScene extends Stage {
   private hidden = (x: number, z: number) => {
     const c = this.camera.position
     const e = this.camera.matrixWorld.elements
-    const [dx, dz] = [x - c.x, z - c.z]
+    const dx = x - c.x, dz = z - c.z
     const d = Math.hypot(dx, dz)
     if (d > 210) return true
     if (d < 20) return false
     if ((-dx * e[8] - dz * e[10]) / (d * Math.hypot(e[8], e[10])) < 0.35) return true
     if (z < C.NORTH) {
       for (let t = 8; t < d - 3; t += 4) {
-        const [u, v, y] = [c.x + (dx * t) / d, c.z + (dz * t) / d, c.y + ((1.4 - c.y) * t) / d]
+        const u = c.x + (dx * t) / d, v = c.z + (dz * t) / d, y = c.y + ((1.4 - c.y) * t) / d
         for (const b of L.SOLID.at(u, v)) if (b.h > y + 1.5 && b.w * b.d > 30 && Math.abs(u - b.x) < b.w / 2 && Math.abs(v - b.z) < b.d / 2) return true
       }
       return false
@@ -1196,7 +1150,7 @@ export class DriveScene extends Stage {
           if (Math.abs(o) > h) t1 = -1
           continue
         }
-        const [p, q] = [(o - h) / v, (o + h) / v]
+        const p = (o - h) / v, q = (o + h) / v
         t0 = Math.max(t0, Math.min(p, q))
         t1 = Math.min(t1, Math.max(p, q))
       }
@@ -1233,7 +1187,7 @@ export class DriveScene extends Stage {
   private meet(name: string) {
     if (this.seen.has(name)) return this.on.say(name)
     this.seen.add(name)
-    const [n, all] = [this.seen.size, C.LANDMARKS.length]
+    const n = this.seen.size, all = C.LANDMARKS.length
     this.sound.tone(700, 1050, 0.2, 0.08)
     this.on.say(n < all ? `${name} · ${n} of ${all} sights` : `${name}. That’s every sight in town.`)
   }
@@ -1278,6 +1232,12 @@ export class DriveScene extends Stage {
     return open.find((f) => f.id === this.asked) ?? open[0] ?? null
   }
 
+  /** Inside the walls of the yard, where no road goes. */
+  private get walled() {
+    const { x1, x2, z1, z2 } = C.YARD
+    return this.x > x1 && this.x < x2 && this.z > z1 - 2 && this.z < z2
+  }
+
   /** Where to go now. */
   private target(): { p: C.P | null; name: string } {
     const { fare } = this
@@ -1286,6 +1246,7 @@ export class DriveScene extends Stage {
     if (this.foot.out) return { p: { x: this.x, z: this.z }, name: 'Your cab' }
     if (!fare) {
       const f = this.upcoming
+      if (f && this.walled) return { p: { x: C.YARD.gap, z: C.YARD.z1 - 9 }, name: 'Back out through the gap' }
       return f ? { p: f.at, name: stops[f.id].name } : { p: null, name: '' }
     }
     const j = fare.job
@@ -1297,9 +1258,8 @@ export class DriveScene extends Stage {
     if (j.kind === 'follow') return { p: this.friend, name: 'Green cab' }
     if (j.kind === 'riddle') return { p: j.to, name: j.name }
     // round the back first, then in
-    const { x1, x2, z1, z2, gap } = C.YARD
-    const outside = this.z < z1 + 1 || this.z > z2 || this.x < x1 || this.x > x2
-    return outside ? { p: { x: gap, z: z1 - 1 }, name: 'Gap in the back wall' } : { p: j.to, name: 'Inside the yard' }
+    const { z1, gap } = C.YARD
+    return !this.walled ? { p: { x: gap, z: z1 - 1 }, name: 'Gap in the back wall' } : { p: j.to, name: 'Inside the yard' }
   }
 
   /* ---------- every 60th of a second ---------- */
@@ -1311,22 +1271,29 @@ export class DriveScene extends Stage {
   protected step() {
     this.keep()
     this.tell()
-    this.traffic.step(DT)
-    this.life.herd.step(DT)
+    // nobody sees the difference on the pavement, and it halves the work
+    const half = (PHONE || this.thrift > 0) && !this.foot.out && !this.ride.trip && !this.door
+    this.beat = half && this.beat === 1 ? 2 : 1
+    const move = !half ? DT : this.beat === 1 ? DT * 2 : 0
+    this.halved = half
+    if (move) {
+      this.traffic.step(move)
+      this.life.herd.step(move)
+    }
     TIME.was = TIME.now
     TIME.now += DT
-    this.crowd.step(DT)
+    if (move) this.crowd.step(move)
     this.ride.step(DT, this.wheel)
     this.flights.step(DT, this.me)
     if (this.flights.trip) this.soar()
     if (this.cut) this.blink()
-    this.guide.step(DT, this, this.view.phase === 'drive' && !this.foot.out && !this.ride.trip && !this.flights.trip ? this.target().p : null)
+    this.guide.step(DT, this, this.view.phase === 'drive' && !this.foot.out && !this.ride.trip && !this.flights.trip && !this.walled ? this.target().p : null)
     if ((this.look2 -= DT) < 0) {
       this.look2 = 0.25
       const { x, z } = this.me
       this.near2 = this.ride.trip || this.flights.trip ? '' : atAirport(x, z) || (atStation(x, z) ?? '')
     }
-    this.life.flock.step(DT)
+    if (move) this.life.flock.step(move)
     this.lines.step(this.clock, this.me)
     this.station.step(DT, this.me)
     this.festival.step(DT)
@@ -1355,7 +1322,7 @@ export class DriveScene extends Stage {
     }
     const { door } = this
     const { turn, gas, hand } = door ? STILL : this.wheel
-    const [c, s] = [Math.cos(this.a), Math.sin(this.a)]
+    const c = Math.cos(this.a), s = Math.sin(this.a)
     let f = this.vx * c + this.vz * s
     let l = -this.vx * s + this.vz * c
     if (gas > 0) f += (f < 0 ? 38 : 20 * Math.max(0, 1 - f / 34)) * DT
@@ -1422,10 +1389,10 @@ export class DriveScene extends Stage {
       const at = () => [this.x + Math.cos(this.a) * o, this.z + Math.sin(this.a) * o]
       for (const b of [...SOLID.at(this.x, this.z), ...L.SOLID.at(this.x, this.z)]) {
         const [cx, cz] = at()
-        const [wx, wz] = [cx - b.x, cz - b.z]
+        const wx = cx - b.x, wz = cz - b.z
         if (Math.abs(wx) + Math.abs(wz) > b.w + b.d + R * 2) continue
-        const [c, s] = [Math.cos(b.a ?? 0), Math.sin(b.a ?? 0)]
-        const [dx, dz] = [wx * c + wz * s, wz * c - wx * s]
+        const c = Math.cos(b.a ?? 0), s = Math.sin(b.a ?? 0)
+        const dx = wx * c + wz * s, dz = wz * c - wx * s
         const ox = b.w / 2 + R - Math.abs(dx)
         const oz = b.d / 2 + R - Math.abs(dz)
         if (ox <= 0 || oz <= 0) continue
@@ -1499,7 +1466,7 @@ export class DriveScene extends Stage {
     const c = this.camera.position
     const e = this.camera.matrixWorld.elements
     for (const { rig: g, long } of honks) {
-      const [dx, dz] = [g.x - c.x, g.z - c.z]
+      const dx = g.x - c.x, dz = g.z - c.z
       const d = Math.hypot(dx, dz)
       if (d > 85) continue
       this.sound.horn(g.ride, g.tone, long, 0.15 / (1 + (d / 13) ** 1.6), clamp((dx * e[0] + dz * e[2]) / (d + 4), -0.85, 0.85))
@@ -1525,13 +1492,16 @@ export class DriveScene extends Stage {
       people: busy,
       train: this.flights.trip ? 14 : this.ride.trip ? (this.ride.speed > 1 ? 9 : 40) : Math.min(this.station.nearest(x, z), this.lines.nearest(x, z)),
       drums: to(C.PANDAL),
-      rain: this.rain.wet,
       muted: this.muted || this.view.phase === 'intro',
     })
   }
 
   protected draw(dt: number, mix: number) {
-    if (this.busy) this.grow()
+    if (this.busy) {
+      const end = performance.now() + (this.keen ? 70 : 0)
+      do this.grow()
+      while (this.busy && performance.now() < end)
+    }
     const { was } = this
     const x = was.x + (this.x - was.x) * mix
     const z = was.z + (this.z - was.z) * mix
@@ -1547,7 +1517,6 @@ export class DriveScene extends Stage {
     this.roll -= (fwd * dt) / 0.33
     this.wheels.forEach((w, i) => w.rotation.set(0, i < 2 ? -this.lean * 0.45 : 0, this.roll))
     this.sea.uniforms.t.value = this.clock
-    this.daylight(this.view.phase === 'drive' ? dt : 0)
 
     const intro = this.view.phase === 'intro'
     const back = fwd < -2
@@ -1566,8 +1535,8 @@ export class DriveScene extends Stage {
       if (this.glum !== this.ride.gloom && !this.cut) this.on.dark((this.glum = this.ride.gloom))
     } else if (walk) {
       this.yaw += wrap(walk.a - this.yaw) * (1 - Math.exp(-dt * 7))
-      const [ex, ez] = [walk.x - Math.cos(this.yaw) * 4.6, walk.z - Math.sin(this.yaw) * 4.6]
-      const [tx, tz] = [walk.x + Math.cos(this.yaw) * 4, walk.z + Math.sin(this.yaw) * 4]
+      const ex = walk.x - Math.cos(this.yaw) * 4.6, ez = walk.z - Math.sin(this.yaw) * 4.6
+      const tx = walk.x + Math.cos(this.yaw) * 4, tz = walk.z + Math.sin(this.yaw) * 4
       this.camera.position.set(ex, 2.7 + Math.max(L.lift(ex, ez), L.lift(walk.x, walk.z)), ez)
       this.camera.lookAt(tx, 1.3 + L.lift(tx, tz), tz)
     } else if (intro) {
@@ -1576,23 +1545,16 @@ export class DriveScene extends Stage {
       this.camera.lookAt(-52 + t * 8, 11, -60)
     } else {
       const far = 7.4 + speed * 0.06
-      const [cx, cz] = [x - Math.cos(this.yaw) * far, z - Math.sin(this.yaw) * far]
+      const cx = x - Math.cos(this.yaw) * far, cz = z - Math.sin(this.yaw) * far
       this.camera.position.set(cx, 2.75 + Math.max(high, L.lift(cx, cz)), cz)
       if (!this.calm) this.camera.position.y += Math.sin(this.clock * 70) * this.shake * 0.35
-      const [ax, az] = [x + Math.cos(this.yaw) * 7, z + Math.sin(this.yaw) * 7]
+      const ax = x + Math.cos(this.yaw) * 7, az = z + Math.sin(this.yaw) * 7
       this.camera.lookAt(ax, 1.35 + L.lift(ax, az), az)
     }
     const fov = this.ride.trip ? 62 : intro ? 48 : 58 + (this.calm ? 0 : speed * 0.42)
     this.camera.fov += (fov - this.camera.fov) * Math.min(1, dt * 5)
     this.camera.updateProjectionMatrix()
 
-    // spray off the back wheels
-    if (this.rain.wet > 0.4 && speed > 9 && this.clock > this.puff && !intro) {
-      this.puff = this.clock + 0.05
-      const p = this.smoke.reduce((m, n) => (m.t < n.t ? m : n))
-      p.t = 0.7
-      p.m.position.set(x - Math.cos(a) * 1.9 + (Math.random() - 0.5) * 1.4, 0.25, z - Math.sin(a) * 1.9 + (Math.random() - 0.5) * 1.4)
-    }
     for (const p of this.smoke) {
       p.t = Math.max(0, p.t - dt * 1.8)
       p.m.visible = p.t > 0
@@ -1614,7 +1576,7 @@ export class DriveScene extends Stage {
     this.goal.visible = !!aim
     if (aim) this.goal.position.set(aim.x, 0, aim.z)
 
-    this.cast.draw(dt, mix, this.camera, { x, y, z, a })
+    this.cast.draw(dt, this.halved ? (this.beat - 1 + mix) / 2 : mix, this.camera, { x, y, z, a })
 
     const { p, name } = this.target()
     const { ahead, long, turn, way } = this.guide
@@ -1627,7 +1589,6 @@ export class DriveScene extends Stage {
     if (j?.kind === 'follow') clock = `${Math.max(0, Math.ceil(j.seconds - this.near))} s together to go`
     this.on.frame({
       seen: this.seen,
-      time: this.sky.clock,
       step: this.door_,
       station: this.platform,
       angle: p && to ? wrap(Math.atan2(to.z - me.z, to.x - me.x) - this.yaw) : null,
@@ -1649,8 +1610,6 @@ export class DriveScene extends Stage {
     this.around?.dispose()
     this.sound.close()
     this.cast.dispose()
-    this.sky.dispose()
-    GLOW.value = 1
     super.dispose()
   }
 }

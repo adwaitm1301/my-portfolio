@@ -23,7 +23,7 @@ export const smooth = (a: number, b: number, v: number) => {
 const line = (p: [number, number][]) => {
   const n = p.length
   const slope = p.map((_, i) => {
-    const [a, b] = [p[Math.max(0, i - 1)], p[Math.min(n - 1, i + 1)]]
+    const a = p[Math.max(0, i - 1)], b = p[Math.min(n - 1, i + 1)]
     return (b[1] - a[1]) / (b[0] - a[0])
   })
   return (z: number) => {
@@ -33,7 +33,7 @@ const line = (p: [number, number][]) => {
     while (z < p[i + 1][0]) i++
     const h = p[i + 1][0] - p[i][0]
     const t = (z - p[i][0]) / h
-    const [t2, t3] = [t * t, t * t * t]
+    const t2 = t * t, t3 = t * t * t
     return (2 * t3 - 3 * t2 + 1) * p[i][1] + (t3 - 2 * t2 + t) * h * slope[i] + (3 * t2 - 2 * t3) * p[i + 1][1] + (t3 - t2) * h * slope[i + 1]
   }
 }
@@ -159,7 +159,7 @@ export function even(p: P[], step: number, closed = false): P[] {
   const out: P[] = []
   let left = 0
   for (let i = 0; i < (closed ? p.length : p.length - 1); i++) {
-    const [a, b] = [p[i], p[(i + 1) % p.length]]
+    const a = p[i], b = p[(i + 1) % p.length]
     const long = Math.hypot(b.x - a.x, b.z - a.z)
     for (; left < long; left += step) out.push({ x: a.x + ((b.x - a.x) * left) / long, z: a.z + ((b.z - a.z) * left) / long })
     left -= long
@@ -177,8 +177,8 @@ export const CROSSINGS = (() => {
       if (ns.ring && ew.ring) continue
       const z = ew.p[0].z
       const x = ns.p.length > 2 ? shoreRoad(z) : ns.p[0].x
-      const [z1, z2] = [Math.min(ns.p[0].z, ns.p[ns.p.length - 1].z), Math.max(ns.p[0].z, ns.p[ns.p.length - 1].z)]
-      const [x1, x2] = [Math.min(ew.p[0].x, ew.p[1].x), Math.max(ew.p[0].x, ew.p[1].x)]
+      const z1 = Math.min(ns.p[0].z, ns.p[ns.p.length - 1].z), z2 = Math.max(ns.p[0].z, ns.p[ns.p.length - 1].z)
+      const x1 = Math.min(ew.p[0].x, ew.p[1].x), x2 = Math.max(ew.p[0].x, ew.p[1].x)
       if (z > z1 - 9 && z < z2 + 9 && x > x1 - 9 && x < x2 + 18) out.push({ x, z, ns, ew, again: out.some((c) => c.ns === ns && c.z === z) })
     }
   return out
@@ -325,7 +325,7 @@ export function plot(id: string, by = 4): Area {
 
 /** The edge of a block, moved out by `o` metres, the way its cars go: along the south side heading east first. */
 export function outline(b: Block, o: number, round: number): P[] {
-  const [z1, z2] = [b.z1 - o, b.z2 + o]
+  const z1 = b.z1 - o, z2 = b.z2 + o
   const at = (f: (z: number) => number, z: number) => f(clamp(z, b.z1, b.z2))
   const bend = Math.abs(b.w((b.z1 * 3 + b.z2) / 4) - b.w(b.z2)) + Math.abs(b.w(b.z1) - b.w(b.z2)) > 0.01 ? 5 : 999
   const bendE = Math.abs(b.e((b.z1 * 3 + b.z2) / 4) - b.e(b.z2)) + Math.abs(b.e(b.z1) - b.e(b.z2)) > 0.01 ? 5 : 999
@@ -337,7 +337,7 @@ export function outline(b: Block, o: number, round: number): P[] {
 /** The same line, `d` metres to its left. */
 export const beside = (p: P[], d: number) =>
   p.map((q, i) => {
-    const [a, b] = [p[Math.max(0, i - 1)], p[Math.min(p.length - 1, i + 1)]]
+    const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)]
     const l = Math.hypot(b.x - a.x, b.z - a.z) || 1
     return { x: q.x + ((b.z - a.z) / l) * d, z: q.z - ((b.x - a.x) / l) * d }
   })
@@ -354,7 +354,7 @@ function spline(ctrl: [number, number, number][], closed: boolean, each = 9): P3
     for (let s = 0; s < each; s++) {
       const t = s / each
       const f = (k: number) => {
-        const [a, b, c, d] = [get(i - 1)[k], get(i)[k], get(i + 1)[k], get(i + 2)[k]]
+        const a = get(i - 1)[k], b = get(i)[k], c = get(i + 1)[k], d = get(i + 2)[k]
         return 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t)
       }
       out.push({ x: f(0), z: f(1), y: f(2) })
@@ -410,11 +410,11 @@ export const GRID = { x: 215, z: -1745, nx: 104, nz: 165, step: STEP }
 function along(p: P3[], x: number, z: number, closed: boolean, reach: number) {
   let best = { d: reach, x: 0, z: 0, y: 0 }
   for (let i = 0; i < (closed ? p.length : p.length - 1); i++) {
-    const [a, b] = [p[i], p[(i + 1) % p.length]]
+    const a = p[i], b = p[(i + 1) % p.length]
     if (Math.abs(a.x - x) > best.d + 14 || Math.abs(a.z - z) > best.d + 14) continue
-    const [vx, vz] = [b.x - a.x, b.z - a.z]
+    const vx = b.x - a.x, vz = b.z - a.z
     const t = clamp(((x - a.x) * vx + (z - a.z) * vz) / (vx * vx + vz * vz || 1), 0, 1)
-    const [px, pz] = [a.x + vx * t, a.z + vz * t]
+    const px = a.x + vx * t, pz = a.z + vz * t
     const d = Math.hypot(x - px, z - pz)
     if (d < best.d) best = { d, x: px, z: pz, y: a.y + (b.y - a.y) * t }
   }
@@ -457,7 +457,7 @@ function survey() {
   const h = new Float32Array(GRID.nx * GRID.nz)
   for (let j = 0; j < GRID.nz; j++)
     for (let i = 0; i < GRID.nx; i++) {
-      const [x, z] = [GRID.x + i * STEP, GRID.z + j * STEP]
+      const x = GRID.x + i * STEP, z = GRID.z + j * STEP
       h[j * GRID.nx + i] = Math.max(0, shape(x, z))
     }
   return h
@@ -465,13 +465,13 @@ function survey() {
 
 /** How high the hills are here. The picture of them is cut along the same lines, so wheels and feet stay on it. */
 export function hill(x: number, z: number) {
-  const [u, v] = [(x - GRID.x) / STEP, (z - GRID.z) / STEP]
-  const [i, j] = [Math.floor(u), Math.floor(v)]
+  const u = (x - GRID.x) / STEP, v = (z - GRID.z) / STEP
+  const i = Math.floor(u), j = Math.floor(v)
   if (i < 0 || j < 0 || i >= GRID.nx - 1 || j >= GRID.nz - 1) return 0
-  const [fx, fz] = [u - i, v - j]
+  const fx = u - i, fz = v - j
   const k = j * GRID.nx + i
   HEIGHT ??= survey()
-  const [a, d] = [HEIGHT[k], HEIGHT[k + GRID.nx + 1]]
+  const a = HEIGHT[k], d = HEIGHT[k + GRID.nx + 1]
   return fx > fz ? a + fx * (HEIGHT[k + 1] - a) + fz * (d - HEIGHT[k + 1]) : a + fz * (HEIGHT[k + GRID.nx] - a) + fx * (d - HEIGHT[k + GRID.nx])
 }
 /** The hills and the forest, where the ground is whatever `hill` says it is. */
@@ -529,8 +529,8 @@ export const POSTS = new Nearby<P & { r: number }>()
 /** The same things in plain lists, for checking and for the map. */
 export const solids: C.Box[] = []
 export function solid(b: C.Box) {
-  const [c, s] = [Math.abs(Math.cos(b.a ?? 0)), Math.abs(Math.sin(b.a ?? 0))]
-  const [rx, rz] = [(b.w * c + b.d * s) / 2, (b.w * s + b.d * c) / 2]
+  const c = Math.abs(Math.cos(b.a ?? 0)), s = Math.abs(Math.sin(b.a ?? 0))
+  const rx = (b.w * c + b.d * s) / 2, rz = (b.w * s + b.d * c) / 2
   SOLID.add(b, b.x - rx, b.x + rx, b.z - rz, b.z + rz)
   solids.push(b)
 }
@@ -547,7 +547,7 @@ export function clearGround() {
 export function blocked(x: number, z: number, fat = 0.3, feet = false) {
   for (const b of SOLID.at(x, z)) {
     if (feet && b.low) continue
-    const [dx, dz] = [x - b.x, z - b.z]
+    const dx = x - b.x, dz = z - b.z
     const [c, s] = b.a ? [Math.cos(b.a), Math.sin(b.a)] : [1, 0]
     if (Math.abs(dx * c + dz * s) < b.w / 2 + fat && Math.abs(dz * c - dx * s) < b.d / 2 + fat) return true
   }
@@ -623,16 +623,16 @@ export function road(x: number, z: number, a: number) {
   let best = { d: 1e9, x: HIGHWAY - 6, z: -300, a: -Math.PI / 2 }
   const look = (p: P[], half: number, closed = false) => {
     for (let i = 0; i < (closed ? p.length : p.length - 1); i++) {
-      const [u, v] = [p[i], p[(i + 1) % p.length]]
-      const [vx, vz] = [v.x - u.x, v.z - u.z]
+      const u = p[i], v = p[(i + 1) % p.length]
+      const vx = v.x - u.x, vz = v.z - u.z
       const long = Math.hypot(vx, vz)
       const room = Math.min(0.45, 9 / long)
       const t = clamp(((x - u.x) * vx + (z - u.z) * vz) / (long * long), room, 1 - room)
-      const [px, pz] = [u.x + vx * t, u.z + vz * t]
+      const px = u.x + vx * t, pz = u.z + vz * t
       const d = Math.hypot(x - px, z - pz)
       if (d >= best.d) continue
       const way = Math.cos(Math.atan2(vz, vx) - a) < 0 ? -1 : 1
-      const [dx, dz] = [(vx / long) * way, (vz / long) * way]
+      const dx = (vx / long) * way, dz = (vz / long) * way
       // keep left
       const off = Math.min(half - 2.4, half > 12 ? 9 : 3)
       best = { d, x: px + dz * off, z: pz - dx * off, a: Math.atan2(dz, dx) }
