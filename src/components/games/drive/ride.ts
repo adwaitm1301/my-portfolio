@@ -3,7 +3,7 @@ import { Blocks, type Wheel } from '../shared/kit'
 import { AUNTY, CALLER, GIRL, LAD, MAN, STUDENT, TIFFIN, UNCLE, WOMAN, type Crowd, type Person } from './crowd'
 import type { Act } from './acts'
 import { ABOARD, COACH, route, TIME, type Now, type Pose, type Service } from './network'
-import { DOORS } from './trains'
+import { DOORS, skin } from './trains'
 
 /* Being on a train. The coach the player is in is swapped for one with an inside, and everything in it is
    kept in its own coordinates: `u` metres towards the end of the line, `v` metres to the right of that. */
@@ -15,6 +15,9 @@ const BAYS = [[-HALF, -3.05 - DOOR], [-3.05 + DOOR, -DOOR], [DOOR, 3.05 - DOOR],
 /** Nothing outside is drawn in a tunnel, and this far down nobody from the street wanders through. */
 const [UNDER, DEEP] = [1, -40]
 const LAMPS = 12
+/** How far out from the middle of the coach the camera hangs when the player is at a door, and how far behind them. */
+const [AWAY, BEHIND] = [2, 2.7]
+const atDoor = (u: number, v: number) => Math.abs(v) > 0.84 && DOORS.some((d) => Math.abs(d - u) < 0.5)
 
 /** Built like the outsides in trains.ts: along z, floor at FLOOR, and x to the left of the way it is going. */
 function inside(metro: boolean) {
@@ -156,12 +159,14 @@ export class Ride {
   private last = -1
   private now!: Now
   private pose!: Pose
-  private was = { u: 0, v: 0, la: 0 }
+  /** 0 in the coach, 1 at the door with the camera outside. */
+  private lean = 1
+  private was = { u: 0, v: 0, la: 0, lean: 1 }
 
   constructor(private scene: THREE.Scene, m: THREE.Material, private crowd: Crowd, private me: Person, private font: string, private calm: boolean, private say: Say) {
     const shell = (metro: boolean) => {
       const g = new THREE.Group()
-      g.add(new THREE.Mesh(inside(metro), m))
+      g.add(new THREE.Mesh(inside(metro), m), new THREE.Mesh(skin(metro), m))
       g.visible = false
       scene.add(g)
       return g
@@ -218,8 +223,11 @@ export class Ride {
     Object.assign(ABOARD, { line, train, coach })
     for (const [kind, g] of Object.entries(this.coaches)) g.visible = kind === line.kind
     const side = line.halts[line.halts.length - 1].id === 'Bhayandar' ? 1 : -1
-    ;[this.u, this.v, this.la] = [0, side * 0.92, side * 1.35]
-    this.was = { u: this.u, v: this.v, la: this.la }
+    // on the step of the middle door, looking the way it is going
+    const ahead = line.way(from, to)
+    ;[this.u, this.v, this.la] = [0, side * (line.kind === 'local' ? 1.3 : 1.12), ahead > 0 ? side * 0.3 : Math.PI - side * 0.3]
+    this.lean = 1
+    this.was = { u: this.u, v: this.v, la: this.la, lean: 1 }
     this.open = 1
     this.stood = 0
     this.last = from
@@ -302,15 +310,19 @@ export class Ride {
     const { trip, me } = this
     if (!trip) return
     const { turn, gas, hand } = wheel
-    this.was = { u: this.u, v: this.v, la: this.la }
-    this.la += turn * 2.4 * dt
+    this.was = { u: this.u, v: this.v, la: this.la, lean: this.lean }
+    this.la += turn * 2 * dt
     const v = gas > 0 ? (hand ? 2.6 : 1.5) : gas < 0 ? -1.2 : 0
     const metro = trip.line.kind === 'metro'
-    const fits = (x: number, y: number) => Math.abs(x) < 6.15 && Math.abs(y) < (DOORS.some((d) => Math.abs(d - x) < 0.42) ? 1 : metro ? 0.72 : 0.36)
+    const fits = (x: number, y: number) => Math.abs(x) < 6.15 && Math.abs(y) < (DOORS.some((d) => Math.abs(d - x) < 0.42) ? (metro ? 1.12 : 1.3) : metro ? 0.72 : 0.36)
     const [nu, nv] = [this.u + Math.cos(this.la) * v * dt, this.v + Math.sin(this.la) * v * dt]
     if (fits(nu, this.v)) this.u = nu
     if (fits(this.u, nv)) this.v = nv
-    me.act = v ? 'walk' : 'stand'
+    const door = atDoor(this.u, this.v)
+    // out at the door unless they have turned to face the coach
+    const hang = door && Math.sin(this.la) * Math.sign(this.v) > -0.25
+    this.lean += ((hang ? 1 : 0) - this.lean) * Math.min(1, dt * 7)
+    me.act = v ? 'walk' : door && !metro ? 'hang' : 'stand'
     this.carry(dt)
     me.v = Math.abs(v)
     me.phase += me.v * dt * 4.2
@@ -373,21 +385,30 @@ export class Ride {
 
     const [u, v, la] = [was.u + (this.u - was.u) * mix, was.v + (this.v - was.v) * mix, was.la + (this.la - was.la) * mix]
     const [cu, sv] = [Math.cos(la), Math.sin(la)]
-    // as far back as the coach allows
+    // inside, as far back as the coach allows
     let back = 2.5
     if (cu) back = Math.min(back, (6.45 + Math.sign(cu) * u) / Math.abs(cu))
     if (sv) back = Math.min(back, (1.27 + Math.sign(sv) * v) / Math.abs(sv))
     const close = back < 1
-    this.me.mode = close ? 'away' : 'cue'
     if (close) back = 0
     const beside = close ? 0 : 0.28
-    const [eu, ev] = [u - cu * back - sv * beside * 0.5, Math.max(-1.3, Math.min(1.3, v - sv * back + cu * beside))]
+    // at the door it is outside, level with them and a little behind, so that nothing is in the way
+    const out = was.lean + (this.lean - was.lean) * mix
+    const k = out * out * (3 - 2 * out)
+    const side = Math.sign(v) || 1
+    // a narrow screen has to look back towards the train to keep them in the picture
+    const narrow = camera.aspect < 1
+    const mixed = (a: number, b: number) => a + (b - a) * k
+    this.me.mode = close && k < 0.5 ? 'away' : 'cue'
+    const eu = mixed(u - cu * back - sv * beside * 0.5, u - cu * (narrow ? 4 : BEHIND))
+    const ev = mixed(Math.max(-1.3, Math.min(1.3, v - sv * back + cu * beside)), side * AWAY)
+    const look = la - Math.sign(cu) * side * k * (narrow ? 0.34 : 0.14)
     const at = (a: number, b: number): [number, number] => [pose.x + Math.cos(pose.a) * a - Math.sin(pose.a) * b, pose.z + Math.sin(pose.a) * a + Math.cos(pose.a) * b]
     const [ex, ez] = at(eu, ev)
-    const [tx, tz] = at(u + cu * 5, v + sv * 5)
+    const [tx, tz] = at(eu + Math.cos(look) * 6, ev + Math.sin(look) * 6)
     const rock = this.calm ? 0 : (Math.sin(clock * 9.1) + Math.sin(clock * 5.3)) * 0.006 * Math.min(1, now.speed / 12)
-    camera.position.set(ex, y + FLOOR + 1.58 + rock, ez)
-    camera.lookAt(tx, y + FLOOR + 1.2 + rock, tz)
+    camera.position.set(ex, y + FLOOR + 1.58 + 0.12 * k + rock, ez)
+    camera.lookAt(tx, y + FLOOR + 1.2 + 0.2 * k + rock, tz)
     return pose.a + la
   }
 }

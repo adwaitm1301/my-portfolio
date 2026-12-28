@@ -10,7 +10,7 @@ interface Props {
   go(to: string): void
 }
 
-const PLAIN = ['Thane local', 'Bhayandar local', 'Metro by Colaba and Bandra', 'Metro by Ghatkopar and Thane']
+const PLAIN = ['Thane local', 'Bhayandar local', 'Metro by Colaba and Bandra', 'Metro by Ghatkopar and Thane', 'Harbour metro']
 
 /** Where the next train can take you. */
 export function Departures({ from, close, go }: Props) {

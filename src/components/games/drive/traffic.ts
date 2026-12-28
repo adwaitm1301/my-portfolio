@@ -1,4 +1,6 @@
-import { busy } from './land'
+import { onLand } from './city'
+import { collide, inertia, solids, touching, type Mass } from './crash'
+import { busy, inside } from './land'
 import { find, LANES, type Lane, type Spot } from './lanes'
 import { PHONE } from '../shared/phone'
 import { clamp, rng } from '../shared/rand'
@@ -41,6 +43,8 @@ export const HABITS: Record<Ride, Habit> = {
   cart: { long: 1.95, wide: 0.62, top: 1.25, pull: 0.6, rank: 0.2, tight: 2.4, roam: [2.2, 2.9], nerve: 0, many: 3 },
 }
 const LIGHT = new Set<Ride>(['scooter', 'couple', 'bike', 'pair', 'courier', 'cycle'])
+/** What they weigh with somebody in them, in kilos. */
+const KG: Record<Ride, number> = { taxi: 1150, auto: 480, share: 560, car: 1300, hatch: 980, bus: 9500, truck: 7200, scooter: 190, couple: 260, bike: 230, pair: 300, courier: 240, cycle: 95, cart: 240 }
 /** No two-wheelers, rickshaws or handcarts on the bridge, same as the real one. */
 const SEA = new Set<Ride>(['taxi', 'car', 'hatch', 'bus'])
 
@@ -104,6 +108,10 @@ export interface Rig extends Body {
   lean: number
   tone: number
   calm: boolean
+  /** Knocked off its line: sliding, or sitting there wondering what happened. */
+  loose: (Mass & { t: number; still: number; honked: boolean }) | null
+  /** How much it has been leant on lately. */
+  shove: number
 }
 
 /** Do two boxes come within `room` of each other? */
@@ -199,7 +207,7 @@ export class Traffic {
     const rig: Rig = {
       ride, habit: h, x: 0, z: 0, a: 0, v: 0, y: 0, long: h.long, wide: h.wide, rank: h.rank + r() * 0.06, plan: new Float32Array(BEATS * 4),
       way: [], s: 0, u: 0, psi: 0, was: { x: 0, z: 0, a: 0 }, top: h.top * (0.88 + r() * 0.24), mood: 0, fickle: 0, aim: 0, acc: 0, wish: h.top,
-      near: [], feet: [], held: 0, jam: 0, cross: -r() * 4, ghost: 0, stop: null, errand: 6 + r() * 30, brake: 0, steer: 0, roll: 0, lean: 0, tone: r(), calm: false,
+      near: [], feet: [], held: 0, jam: 0, cross: -r() * 4, ghost: 0, stop: null, errand: 6 + r() * 30, brake: 0, steer: 0, roll: 0, lean: 0, tone: r(), calm: false, loose: null, shove: 0,
     }
     this.rigs.push(rig)
     for (let k = 0; k < 400 && !this.settle(rig, () => true); k++);
@@ -268,7 +276,7 @@ export class Traffic {
     for (const o of this.rigs) if (o !== rig && o.way.length && touch(box, o, 0.2)) return false
     for (const o of this.others) if (touch(box, o, 3)) return false
     for (const w of this.walkers) if (bump(box, w, w.fat + 0.3)) return false
-    Object.assign(rig, { way: [l], s, u, psi: 0, v: rig.top * 0.5 * l.fast, aim: u, mood: u, acc: 0, held: 0, jam: 0, stop: null, ghost: 0, x: here.x, z: here.z, a: here.a })
+    Object.assign(rig, { way: [l], s, u, psi: 0, v: rig.top * 0.5 * l.fast, aim: u, mood: u, acc: 0, held: 0, jam: 0, stop: null, ghost: 0, loose: null, shove: 0, x: here.x, z: here.z, a: here.a })
     this.extend(rig)
     this.expect(rig)
     Object.assign(rig.was, { x: rig.x, z: rig.z, a: rig.a })
@@ -499,13 +507,18 @@ export class Traffic {
       g.was.z = g.z
       g.was.a = g.a
       const off = Math.max(Math.abs(g.x - this.eye.x), Math.abs(g.z - this.eye.z))
+      if (g.loose) {
+        this.tumble(g, dt)
+        continue
+      }
+      g.shove *= 0.9
       // longer steps come half as often, so think on more of them
       if ((this.tick + i) % (off > 130 ? 21 : off > 75 ? 14 : dt > 0.02 ? 5 : 7) === 0) this.think(g)
       this.drive(g, dt)
     }
     // one vehicle at a time, see if anyone far away would be more use nearby
     const g = rigs[this.tick % rigs.length]
-    if (!g.calm) this.recycle(g)
+    if (!g.calm && !g.loose) this.recycle(g)
     if (this.tick % 5 === 0) this.around()
     if (this.tick % 5 === 1 && rigs.length < this.room && this.spare.length) this.call(this.spare[this.tick % this.spare.length])
   }
@@ -555,12 +568,181 @@ export class Traffic {
       if (this.off(g.x, g.z) > this.reach || this.others.some((o) => touch(g, o, 3.5))) this.away(g, 14)
     }
   }
-  /** Run into by the player. */
-  struck(g: Rig, nx: number, nz: number, into: number) {
-    const on = -(nx * Math.cos(g.a) + nz * Math.sin(g.a))
-    g.v = clamp(g.v + on * into * 0.35, 0, g.top)
-    g.cross = 0
-    if (this.r() < 0.7) this.honks.push({ rig: g, long: true })
+  /** Something with a weight to it, to work out a knock with. */
+  private mass(g: Rig): Mass {
+    if (g.loose) return Object.assign(g.loose, { x: g.x, z: g.z })
+    const kg = KG[g.ride]
+    return { x: g.x, z: g.z, vx: Math.cos(g.a) * g.v, vz: Math.sin(g.a) * g.v, spin: 0, kg, turn: inertia(kg, g.long, Math.max(0.6, g.wide)) }
+  }
+  /** After a knock: off its line if it was hard enough, otherwise it holds its ground. */
+  private jolt(g: Rig, m: Mass) {
+    if (!g.loose) {
+      g.shove += Math.hypot(m.vx - Math.cos(g.a) * g.v, m.vz - Math.sin(g.a) * g.v) + Math.abs(m.spin) * g.long * 0.5
+      if (g.shove < 0.7) return false
+      g.loose = Object.assign(m, { t: 0, still: 0, honked: false })
+      g.stop = null
+      g.ghost = 0
+      g.shove = 0
+    }
+    // nothing goes flying down the street
+    const v = Math.hypot(m.vx, m.vz)
+    if (v > 13) {
+      m.vx *= 13 / v
+      m.vz *= 13 / v
+    }
+    m.spin = clamp(m.spin, -4, 4)
+    g.loose.still = 0
+    return true
+  }
+  /** The player's cab against this one. The cab's own movement changes in place; the answer is how hard they met. */
+  struck(g: Rig, cab: Mass, body: Body, nx: number, nz: number, deep: number) {
+    const at = touching(body, g, nx, nz)
+    const m = this.mass(g)
+    const into = collide(cab, m, at.x, at.z, nx, nz, 0.22, 0.3)
+    const free = into > 0 ? this.jolt(g, m) : !!g.loose
+    // the lighter one gives way
+    const share = free ? cab.kg / (cab.kg + m.kg) : 0
+    g.x -= nx * deep * share
+    g.z -= nz * deep * share
+    cab.x += nx * (deep * (1 - share) + 0.01)
+    cab.z += nz * (deep * (1 - share) + 0.01)
+    if (into > 2) {
+      g.cross = 0
+      if (this.r() < 0.7) this.honks.push({ rig: g, long: true })
+    }
+    return into
+  }
+
+  /** Sliding, spinning, bumping into things, and then finding the way back to the lane. */
+  private tumble(g: Rig, dt: number) {
+    const m = g.loose!
+    m.t += dt
+    m.x = g.x
+    m.z = g.z
+    const c = Math.cos(g.a), s = Math.sin(g.a)
+    const ease = (v: number, by: number) => Math.sign(v) * Math.max(0, Math.abs(v) - by * dt)
+    const light = LIGHT.has(g.ride)
+    // wheels roll forwards far more easily than they slide sideways
+    const f = ease(m.vx * c + m.vz * s, light ? 8 : 5)
+    const l = ease(m.vz * c - m.vx * s, 9)
+    m.vx = f * c - l * s
+    m.vz = f * s + l * c
+    m.spin = ease(m.spin * Math.exp(-2.6 * dt), 1)
+    g.v = f
+    g.brake = 1
+    g.steer *= 0.9
+    g.roll += f * dt
+    g.lean += (clamp(l * 0.09, -0.4, 0.4) - g.lean) * Math.min(1, dt * 9)
+    const moving = Math.abs(f) + Math.abs(l) > 0.12 || Math.abs(m.spin) > 0.06
+    if (moving) {
+      m.still = 0
+      const next = { x: g.x + m.vx * dt, z: g.z + m.vz * dt, a: g.a + m.spin * dt, long: g.long, wide: g.wide }
+      let stop = !onLand(next.x, next.z) && !inside(next.x, next.z)
+      for (const w of this.walkers) if (Math.abs(w.x - g.x) < 8 && Math.abs(w.z - g.z) < 8 && bump(next, w, w.fat) && !bump(g, w, w.fat)) stop = true
+      if (stop) {
+        m.vx *= 0.3
+        m.vz *= 0.3
+        m.spin = 0
+      } else {
+        g.x = m.x = next.x
+        g.z = m.z = next.z
+        g.a = next.a
+      }
+    } else m.still += dt
+
+    // walls, posts and the sea wall, at the nose and at the tail
+    const r = Math.max(0.3, g.wide)
+    for (const o of [g.long - r, r - g.long])
+      solids(g.x + Math.cos(g.a) * o, g.z + Math.sin(g.a) * o, r, (nx, nz, deep) => {
+        const ox = Math.cos(g.a) * o - nx * r, oz = Math.sin(g.a) * o - nz * r
+        collide(m, null, g.x + ox, g.z + oz, nx, nz, 0.18, 0.4)
+        g.x = m.x = g.x + nx * deep
+        g.z = m.z = g.z + nz * deep
+      })
+    // and whoever else is there, who may be sent off in turn
+    for (const o of this.rigs) {
+      if (o === g || Math.abs(o.x - g.x) > 9 || Math.abs(o.z - g.z) > 9) continue
+      const hit = clash(g, o)
+      if (!hit) continue
+      const at = touching(g, o, hit.x, hit.z)
+      const n = this.mass(o)
+      const into = collide(m, n, at.x, at.z, hit.x, hit.z, 0.2, 0.3)
+      const free = into > 0 ? this.jolt(o, n) : !!o.loose
+      const share = free ? m.kg / (m.kg + n.kg) : 0
+      o.x -= hit.x * hit.deep * share
+      o.z -= hit.z * hit.deep * share
+      g.x = m.x = g.x + hit.x * (hit.deep * (1 - share) + 0.005)
+      g.z = m.z = g.z + hit.z * (hit.deep * (1 - share) + 0.005)
+    }
+    for (let k = 0; k < BEATS; k++) {
+      const t = Math.min(0.5, BEAT * (k + 1) * 0.5)
+      g.plan[k * 4] = g.x + m.vx * t
+      g.plan[k * 4 + 1] = g.z + m.vz * t
+      g.plan[k * 4 + 2] = Math.cos(g.a)
+      g.plan[k * 4 + 3] = Math.sin(g.a)
+    }
+    if (m.still > 0.9) this.mend(g, dt)
+    if (m.t > 16 && !g.calm && this.hidden(g.x, g.z)) this.away(g, 42)
+  }
+
+  /** Would it be all right there? Bumper to bumper is fine, as long as it does not get any closer. */
+  private clear(g: Rig, next: { x: number; z: number; a: number; long: number; wide: number }) {
+    for (const list of [this.rigs, this.others] as Body[][])
+      for (const o of list) {
+        if (o === g || Math.abs(o.x - g.x) > 14 || Math.abs(o.z - g.z) > 14) continue
+        if (touch(next, o, touch(g, o, 0.06) ? 0 : 0.06) && !this.parting(g, next, o)) return false
+      }
+    for (const w of this.walkers) if (bump(next, w, w.fat + 0.05) && !bump(g, w, w.fat + 0.05)) return false
+    return true
+  }
+
+  /** Back to the nearest bit of the lane, slowly, and never through anybody. */
+  private mend(g: Rig, dt: number) {
+    const m = g.loose!
+    const l = g.way[0]
+    if (!m.honked) {
+      m.honked = true
+      if (g.ride !== 'cycle' && this.r() < 0.6) this.honks.push({ rig: g, long: true })
+    }
+    let [s, best] = [g.s, 1e9]
+    for (let i = 0; i < l.x.length; i++) {
+      const d = (l.x[i] - g.x) ** 2 + (l.z[i] - g.z) ** 2
+      if (d < best) [best, s] = [d, (i / (l.x.length - 1)) * l.long]
+    }
+    for (const step of [2, 0.5, 0.1]) {
+      const mid = s
+      for (let k = -4; k <= 4; k++) {
+        const at = clamp(mid + k * step, 0, l.long)
+        find([l], at, 0, here)
+        const d = (here.x - g.x) ** 2 + (here.z - g.z) ** 2
+        if (d < best) [best, s] = [d, at]
+      }
+    }
+    find([l], s, 0, here)
+    const off = (g.x - here.x) * Math.sin(here.a) - (g.z - here.z) * Math.cos(here.a)
+    const u = clamp(off, -l.mid + g.wide + 0.1, l.left - g.wide - 0.25)
+    const turned = Math.atan2(Math.sin(g.a - here.a), Math.cos(g.a - here.a))
+    const psi = clamp(turned, -0.5, 0.5)
+    find([l], s, u, here)
+    const dx = here.x - g.x, dz = here.z - g.z
+    const d = Math.hypot(dx, dz)
+    const swing = psi - turned
+    const go = Math.min(d, 1.5 * dt)
+    const turn = clamp(swing, -1.1 * dt, 1.1 * dt)
+    // both at once if there is room, or else whichever there is room for
+    const ways = [[go, turn], [go, 0], [0, turn], [0, -turn]]
+    const way = ways.find(([by, a]) => this.clear(g, { x: g.x + (d ? (dx / d) * by : 0), z: g.z + (d ? (dz / d) * by : 0), a: g.a + a, long: g.long, wide: g.wide }))
+    if (!way) return
+    if (d) {
+      g.x += (dx / d) * way[0]
+      g.z += (dz / d) * way[0]
+    }
+    g.a += way[1]
+    g.roll += way[0]
+    g.brake = 0
+    if (d > 0.03 || Math.abs(swing) > 0.03) return
+    Object.assign(g, { s, u, psi, aim: u, mood: u, v: 0, acc: 0, held: 0, jam: 0, loose: null, a: here.a + psi })
+    this.expect(g)
   }
   /** The player's horn: whoever is ahead moves over, or answers back. */
   honk(x: number, z: number, a: number) {

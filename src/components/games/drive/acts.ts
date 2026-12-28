@@ -12,6 +12,7 @@ export type Act =
   | 'call'
   | 'sit'
   | 'hail'
+  | 'hang'
   | 'photo'
   | 'pose'
   | 'sip'
@@ -134,6 +135,14 @@ export function strike(p: Pose, act: Act, t: number, step: number, v: number, ow
       right(p, 2.3, 0.35 + 0.42 * sin(t * 8.5), 0.34)
       p[LEAN] = 0.05
       p[TURN] = 0
+      break
+    case 'hang':
+      // one hand on the pole, weight out over the step
+      legs(p, 0.16, -0.12, -0.12, -0.06)
+      right(p, 1.72 + 0.03 * sin(t * 2.1), 0.42, 0.06)
+      left(p, -0.12 + breath * 3, 0.3, 0.16)
+      p[LEAN] = 0.05 + 0.02 * sin(t * 1.9)
+      p[TURN] = 0.18 * sin(t * 0.4)
       break
     case 'photo':
       right(p, 1.18, 0.86, -0.1)

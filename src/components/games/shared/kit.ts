@@ -244,6 +244,16 @@ const tip = new THREE.Quaternion()
     Far-off detail goes first, since it costs the most and is missed the least. */
 const RUNGS = [[1, 0], [1, 1], [0.82, 1], [0.82, 2], [0.66, 2], [0.52, 2]]
 
+/** Where this machine settled last time, so that it does not have to stutter its way down again. */
+const KEPT = 'games-ease'
+function kept() {
+  try {
+    return Math.min(RUNGS.length - 1, Math.max(0, Math.floor(Number(localStorage.getItem(KEPT)) || 0)))
+  } catch {
+    return 0
+  }
+}
+
 /** Scenery is cut into squares this many metres across, and only the squares in view are drawn. */
 const PATCH = 140
 
@@ -466,7 +476,9 @@ export abstract class Stage {
     // nothing that casts a long shadow moves, so they are drawn once
     r.shadowMap.autoUpdate = false
     this.top = Math.min(PHONE ? 1.1 : 1.25, window.devicePixelRatio || 1)
-    r.setPixelRatio(this.top)
+    this.rung = kept()
+    this.thrift = RUNGS[this.rung][1]
+    r.setPixelRatio(this.top * RUNGS[this.rung][0])
 
     this.sun = new THREE.DirectionalLight()
     this.scene.add(this.sun, this.sun.target)
@@ -649,7 +661,8 @@ export abstract class Stage {
   private keepUp(raw: number) {
     if (this.clock < this.patience || raw > 0.25) return
     const late = raw > 0.021
-    this.late = late ? this.late + 1 : Math.max(0, this.late - 0.4)
+    // the worse it is, the sooner something has to go
+    this.late = late ? this.late + (raw > 0.05 ? 3 : raw > 0.034 ? 2 : 1) : Math.max(0, this.late - 0.4)
     this.smooth = late ? Math.max(0, this.smooth - 20) : this.smooth + 1
     if (this.late > 24 && this.rung < RUNGS.length - 1) this.climb(1)
     else if (this.smooth > 900 && this.rung && this.tries) {
@@ -662,6 +675,9 @@ export abstract class Stage {
     this.late = this.smooth = 0
     const [ratio, thrift] = RUNGS[this.rung]
     this.thrift = thrift
+    try {
+      localStorage.setItem(KEPT, String(this.rung))
+    } catch {}
     if (this.renderer.getPixelRatio() !== this.top * ratio) {
       this.renderer.setPixelRatio(this.top * ratio)
       this.resize()

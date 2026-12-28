@@ -3,13 +3,13 @@ import { stops } from '../shared/stops'
 import { Sound } from '../shared/sound'
 import { Blocks, Stage, Wheel } from '../shared/kit'
 import { Grove } from '../shared/grove'
-import { Nearby } from '../shared/nearby'
 import { house } from '../shared/house'
 import { DUSK, sea, spot, type Look } from '../shared/look'
 import { carShape, palmShape, path, place, slab, treeShape, wheelShape } from '../shared/models'
 import { PHONE } from '../shared/phone'
 import { clamp, rng } from '../shared/rand'
 import * as C from './city'
+import { collide, inertia, room, solids, touching, type Mass } from './crash'
 import { slope } from './puppets'
 import { Ambience } from './ambience'
 import { buildDecor } from './decor'
@@ -65,15 +65,8 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 /** How bright the street lamps are. */
 const LAMPS = 0.7
 const HAZE = PHONE ? 0.0027 : 0.00165
-/** Everything a cab can run into, sorted by where it is. */
-const SOLID = new Nearby<C.Box>()
-for (const b of [...C.SOLID, ...C.FURNITURE, ...C.ENDS, ...C.CAB_ONLY]) {
-  const c = Math.abs(Math.cos(b.a ?? 0)), s = Math.abs(Math.sin(b.a ?? 0))
-  const rx = (b.w * c + b.d * s) / 2, rz = (b.w * s + b.d * c) / 2
-  SOLID.add(b, b.x - rx, b.x + rx, b.z - rz, b.z + rz)
-}
-const POSTS = new Nearby<C.P & { r: number }>()
-for (const p of C.POSTS) POSTS.add(p, p.x, p.x, p.z, p.z)
+/** The cab with its driver, in kilos. */
+const KG = 1150
 /** How far off things are still drawn: whole buildings, what hangs on them, and what stands on the pavement. */
 const [FAR, MID, CLOSE] = PHONE ? [480, 150, 80] : [1100, 270, 140]
 const palms = (seed: number) => [{ shape: palmShape(seed), reach: 75 }, { shape: palmShape(seed, 9, 2), reach: 520 }]
@@ -778,7 +771,7 @@ export class DriveScene extends Stage {
     if (what === 'Get in') this.climbIn()
     if (what !== 'Get out') return
     if (!this.foot.leave({ x: this.x, z: this.z, a: this.a })) return this.on.say('No room to open the door here.')
-    this.vx = this.vz = this.lean = 0
+    this.vx = this.vz = this.lean = this.spin = 0
     this.yaw = this.a
     this.sound.shot(0.12, 420, 0.09)
     this.on.say('On foot. W to walk, Space to run, F by the cab to get back in.')
@@ -805,7 +798,7 @@ export class DriveScene extends Stage {
   }
   private catchFlight(id: string) {
     this.wheel.clear()
-    this.vx = this.vz = this.lean = 0
+    this.vx = this.vz = this.lean = this.spin = 0
     this.black(() => {
       const l = this.flights.board(id)
       if (!l) return
@@ -842,7 +835,7 @@ export class DriveScene extends Stage {
     const trips = from && Ride.plan(from, to)
     if (!trips) return
     this.wheel.clear()
-    this.vx = this.vz = this.lean = 0
+    this.vx = this.vz = this.lean = this.spin = 0
     this.sound.shot(0.12, 420, 0.09)
     this.black(() => {
       this.foot.out = this.foot.held = true
@@ -1340,17 +1333,25 @@ export class DriveScene extends Stage {
     const c = Math.cos(this.a), s = Math.sin(this.a)
     let f = this.vx * c + this.vz * s
     let l = -this.vx * s + this.vz * c
+    const was = f
     if (gas > 0) f += (f < 0 ? 38 : 20 * Math.max(0, 1 - f / 34)) * DT
     else if (gas < 0) f -= (f > 0 ? 36 : 14 * Math.max(0, 1 + f / 9)) * DT
     else f *= Math.exp(-0.55 * DT)
     if (hand) f *= Math.exp(-0.7 * DT)
-    l *= Math.exp(-(hand ? 1.5 : 7.5) * DT)
+    // tyres that have just been knocked sideways take a moment to bite again
+    l *= Math.exp(-(hand ? 1.5 : this.loose > 0 ? 2.6 : 7.5) * DT)
     const pace = Math.abs(f)
     this.lean += (turn - this.lean) * Math.min(1, DT * 9)
     const bite = (Math.min(1, pace / 6) * 2.5) / (1 + pace * 0.026)
     this.a += this.lean * bite * Math.sign(f || 1) * (hand ? 1.4 : 1) * DT
     // coming to a stop for a fare
     if (door) f = Math.sign(f) * Math.max(0, pace - Math.max(16, pace * 2.6) * DT)
+    // how hard the seats push back: the nose lifts on the gas, dips on the brakes, and settles again
+    this.sway((f - was) / DT)
+    this.a += this.spin * DT
+    this.spin *= Math.exp(-(this.loose > 0 ? 2.4 : 6) * DT)
+    if (Math.abs(this.spin) < 0.002) this.spin = 0
+    this.loose = Math.max(0, this.loose - DT)
     this.vx = f * c - l * s
     this.vz = f * s + l * c
     this.x += this.vx * DT
@@ -1384,56 +1385,72 @@ export class DriveScene extends Stage {
   }
   private glum = false
 
-  private knock(nx: number, nz: number, deep: number, bounce = 0.3) {
-    this.x += nx * deep
-    this.z += nz * deep
-    const into = this.vx * nx + this.vz * nz
-    if (into >= 0) return
-    this.vx -= into * (1 + bounce) * nx
-    this.vz -= into * (1 + bounce) * nz
-    if (into < -5 && this.clock > this.hush) {
-      this.hush = this.clock + 0.2
-      this.shake = Math.min(1, -into / 22)
-      this.sound.shot(Math.min(0.3, -into * 0.014), 700, 0.18)
+  /** Turning after a knock, in radians a second, and how long the tyres have yet to grip. */
+  private spin = 0
+  private loose = 0
+  /** The cab on its springs: tipped back and to the side, and how fast. */
+  private tilt = { back: 0, side: 0, vb: 0, vs: 0 }
+  private mass: Mass = { x: 0, z: 0, vx: 0, vz: 0, spin: 0, kg: KG, turn: inertia(KG, 2.1, 0.88) }
+
+  private sway(push: number) {
+    const { tilt } = this
+    tilt.vb += ((clamp(push, -22, 14) * 0.0016 - tilt.back) * 120 - tilt.vb * 11) * DT
+    tilt.vs += (-tilt.side * 120 - tilt.vs * 9) * DT
+    tilt.back = clamp(tilt.back + tilt.vb * DT, -0.09, 0.09)
+    tilt.side = clamp(tilt.side + tilt.vs * DT, -0.11, 0.11)
+  }
+
+  /** The cab as something with a weight, for as long as it takes to work out a knock. */
+  private weigh() {
+    const { mass } = this
+    mass.x = this.x
+    mass.z = this.z
+    mass.vx = this.vx
+    mass.vz = this.vz
+    mass.spin = this.spin
+    return mass
+  }
+  private felt(m: Mass, into: number, nx: number, nz: number, px: number, pz: number) {
+    this.x = m.x
+    this.z = m.z
+    this.vx = m.vx
+    this.vz = m.vz
+    this.spin = clamp(m.spin, -3.6, 3.6)
+    if (into < 2.5) return
+    this.loose = Math.max(this.loose, Math.min(0.7, into * 0.05))
+    // it rocks on its springs, away from the side that was hit
+    const c = Math.cos(this.a), s = Math.sin(this.a)
+    this.tilt.vb += clamp((nx * c + nz * s) * into * 0.07, -1.1, 1.1)
+    this.tilt.vs += clamp((nz * c - nx * s) * into * 0.09, -1.3, 1.3)
+    if (into < 5 || this.clock < this.hush) return
+    this.hush = this.clock + 0.2
+    this.shake = Math.min(1, into / 22)
+    this.sound.shot(Math.min(0.32, into * 0.015), 640, 0.18)
+    this.sound.shot(Math.min(0.2, into * 0.008), 2600, 0.07)
+    // dust and bits from where it landed
+    for (let i = 0; i < Math.min(4, into / 5); i++) {
+      const p = this.smoke.reduce((a, b) => (a.t < b.t ? a : b))
+      p.t = 0.8
+      p.m.position.set(px + (Math.random() - 0.5) * 0.8, 0.5 + Math.random() * 0.4, pz + (Math.random() - 0.5) * 0.8)
     }
   }
 
+  /** Pushed clear of something that will not move, at (px, pz) if that is not dead centre. */
+  private knock(nx: number, nz: number, deep: number, bounce = 0.24, px = this.x, pz = this.z) {
+    const m = this.weigh()
+    const into = collide(m, null, px, pz, nx, nz, bounce, px === this.x && pz === this.z ? 0 : 0.28)
+    m.x += nx * deep
+    m.z += nz * deep
+    this.felt(m, into, nx, nz, px, pz)
+  }
+
   private bumps() {
-    const R = 1.2
-    for (const o of [1.05, -1.05]) {
-      const at = () => [this.x + Math.cos(this.a) * o, this.z + Math.sin(this.a) * o]
-      for (const b of [...SOLID.at(this.x, this.z), ...L.SOLID.at(this.x, this.z)]) {
-        const [cx, cz] = at()
-        const wx = cx - b.x, wz = cz - b.z
-        if (Math.abs(wx) + Math.abs(wz) > b.w + b.d + R * 2) continue
-        const c = Math.cos(b.a ?? 0), s = Math.sin(b.a ?? 0)
-        const dx = wx * c + wz * s, dz = wz * c - wx * s
-        const ox = b.w / 2 + R - Math.abs(dx)
-        const oz = b.d / 2 + R - Math.abs(dz)
-        if (ox <= 0 || oz <= 0) continue
-        const push = (nx: number, nz: number, deep: number) => this.knock(nx * c - nz * s, nx * s + nz * c, deep)
-        const px = clamp(dx, -b.w / 2, b.w / 2)
-        const pz = clamp(dz, -b.d / 2, b.d / 2)
-        const d = Math.hypot(dx - px, dz - pz)
-        if (d > 0.001) {
-          if (d < R) push((dx - px) / d, (dz - pz) / d, R - d)
-        } else if (ox < oz) push(Math.sign(dx) || 1, 0, ox)
-        else push(0, Math.sign(dz) || 1, oz)
-      }
-      for (const p of [...POSTS.at(this.x, this.z), ...L.POSTS.at(this.x, this.z)]) {
-        const [cx, cz] = at()
-        const d = Math.hypot(cx - p.x, cz - p.z)
-        if (d < R + p.r - 0.12 && d > 0.001) this.knock((cx - p.x) / d, (cz - p.z) / d, R + p.r - 0.12 - d)
-      }
-      // the sea wall
-      const [cx, cz] = at()
-      if (cz > C.NORTH && cz < C.SOUTH && !C.atMouth(cz)) {
-        const t = C.lie(cz)
-        const deep = (C.coast(cz) + 0.73 - cx) * Math.cos(t) + R
-        if (deep > 0 && deep < 5) this.knock(Math.cos(t), Math.sin(t), deep)
-      }
-    }
-    // other drivers: nobody passes through anybody
+    const R = 1.1
+    for (const o of [1.05, -1.05])
+      solids(this.x + Math.cos(this.a) * o, this.z + Math.sin(this.a) * o, R, (nx, nz, deep) =>
+        this.knock(nx, nz, deep, 0.24, this.x + Math.cos(this.a) * o - nx * R, this.z + Math.sin(this.a) * o - nz * R),
+      )
+    // other drivers: nobody passes through anybody, and whoever is lighter goes further
     const { body } = this
     for (let pass = 0; pass < 2; pass++)
       for (const g of this.traffic.rigs) {
@@ -1441,9 +1458,9 @@ export class DriveScene extends Stage {
         Object.assign(body, { x: this.x, z: this.z, a: this.a })
         const hit = clash(body, g)
         if (!hit) continue
-        const into = -(this.vx - Math.cos(g.a) * g.v) * hit.x - (this.vz - Math.sin(g.a) * g.v) * hit.z
-        this.knock(hit.x, hit.z, hit.deep + 0.01, 0.12)
-        if (into > 1.5) this.traffic.struck(g, hit.x, hit.z, into)
+        const m = this.weigh()
+        const at = touching(body, g, hit.x, hit.z)
+        this.felt(m, this.traffic.struck(g, m, body, hit.x, hit.z, hit.deep), hit.x, hit.z, at.x, at.z)
       }
     for (const { body: cow } of this.life.herd.cows) {
       const hit = clash(Object.assign(body, { x: this.x, z: this.z, a: this.a }), cow)
@@ -1527,7 +1544,8 @@ export class DriveScene extends Stage {
     const high = L.lift(x, z)
     this.cab.position.set(x, y + 0.08 + high, z)
     this.cab.rotation.order = 'YZX'
-    this.cab.rotation.set(this.calm ? 0 : this.lean * Math.min(1, speed / 20) * 0.045, -a, Math.atan2(L.lift(x + Math.cos(a) * 1.3, z + Math.sin(a) * 1.3) - high, 1.3))
+    this.cab.rotation.set(this.calm ? 0 : this.lean * Math.min(1, speed / 20) * 0.045, -a, Math.atan2(L.lift(x + Math.cos(a) * 1.3, z + Math.sin(a) * 1.3) - high, 1.3) + (this.calm ? 0 : this.tilt.back))
+    if (!this.calm) this.cab.rotation.x += this.tilt.side
     this.north.draw(this.clock, this.camera.position)
     this.roll -= (fwd * dt) / 0.33
     this.wheels.forEach((w, i) => w.rotation.set(0, i < 2 ? -this.lean * 0.45 : 0, this.roll))
@@ -1550,7 +1568,8 @@ export class DriveScene extends Stage {
       if (this.glum !== this.ride.gloom && !this.cut) this.on.dark((this.glum = this.ride.gloom))
     } else if (walk) {
       this.yaw += wrap(walk.a - this.yaw) * (1 - Math.exp(-dt * 7))
-      const ex = walk.x - Math.cos(this.yaw) * 4.6, ez = walk.z - Math.sin(this.yaw) * 4.6
+      const reach = this.pull(dt, room(walk.x, walk.z, this.yaw, 4.6, 1.2))
+      const ex = walk.x - Math.cos(this.yaw) * reach, ez = walk.z - Math.sin(this.yaw) * reach
       const tx = walk.x + Math.cos(this.yaw) * 4, tz = walk.z + Math.sin(this.yaw) * 4
       this.camera.position.set(ex, 2.7 + Math.max(L.lift(ex, ez), L.lift(walk.x, walk.z)), ez)
       this.camera.lookAt(tx, 1.3 + L.lift(tx, tz), tz)
@@ -1559,7 +1578,7 @@ export class DriveScene extends Stage {
       this.camera.position.set(C.coast(112) + 3 + t * 5, 17 + t * 2, 112)
       this.camera.lookAt(-52 + t * 8, 11, -60)
     } else {
-      const far = 7.4 + speed * 0.06
+      const far = this.pull(dt, room(x, z, this.yaw, 7.4 + speed * 0.06, 3.4))
       const cx = x - Math.cos(this.yaw) * far, cz = z - Math.sin(this.yaw) * far
       this.camera.position.set(cx, 2.75 + Math.max(high, L.lift(cx, cz)), cz)
       if (!this.calm) this.camera.position.y += Math.sin(this.clock * 70) * this.shake * 0.35
@@ -1617,6 +1636,14 @@ export class DriveScene extends Stage {
       z: me.z,
       a: me.a,
     })
+  }
+
+  /** How far back the camera is. It comes in at once for a wall and eases out again after it. */
+  private arm = 7.4
+  private pull(dt: number, to: number) {
+    if (this.jumped) this.arm = to
+    this.arm += (to - this.arm) * (1 - Math.exp(-dt * (to < this.arm ? 14 : 3)))
+    return this.arm
   }
 
   dispose() {

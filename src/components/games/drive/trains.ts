@@ -187,6 +187,35 @@ function hatchEnd(b: Blocks, z: number) {
   for (let x = -1.4; x < 1.25; x += 0.34) b.quad([[x, 0.5, z], [x + 0.16, 0.5, z], [x + 0.28, 0.74, z], [x + 0.12, 0.74, z]], '#f1c933')
 }
 
+/** The outside of the coach the player rides in. Its walls and floor come from ride.ts, so this leaves the windows and doorways open. */
+export function skin(metro: boolean) {
+  const b = new Blocks()
+  const [coat, band] = metro ? ['#d7dbe0', '#1668b8'] : [CREAM, PURPLE]
+  b.finish(0.35, 0.3)
+  roof(b, metro ? '#c3c8ce' : '#b9bcbd', metro ? 3.45 : 3.55)
+  for (const side of [-1, 1]) {
+    const [x, out] = [side * 1.487, side * 1.5]
+    for (const [a, c] of WALLS) {
+      const [mid, long] = [(a + c) / 2, c - a]
+      const n = long > 2.4 ? 2 : 1
+      b.finish(0.35, 0.3).box(x, 0.72, mid, 0.02, 0.88, long, coat).box(x, 2.5, mid, 0.02, 0.46, long, coat)
+      for (let i = 0; i <= n; i++) b.box(x, 1.6, a + 0.05 + (i * (long - 0.1)) / n, 0.02, 0.9, 0.1, metro ? '#262b33' : coat)
+      b.box(out, metro ? 1.02 : 1.24, mid, 0.012, 0.3, long, band).box(out, 2.74, mid, 0.012, 0.1, long, band)
+      b.box(out, metro ? 1.42 : 0.74, mid, 0.012, metro ? 0.05 : 0.16, long, metro ? '#e8a91e' : band)
+    }
+    for (const z of DOORS) {
+      b.finish(0.35, 0.3).box(x, 2.76, z, 0.02, 0.2, DOOR * 2, coat).box(x, 0.72, z, 0.02, 0.2, DOOR * 2, coat)
+      if (metro) continue
+      b.finish(0.3, 0.85)
+      for (const s of [-1, 1]) b.box(side * 1.49, 0.92, z + s * (DOOR + 0.02), 0.05, 1.84, 0.05, '#e6b422')
+      b.finish(0.7, 0.5).box(side * 1.6, 0.56, z, 0.24, 0.07, DOOR * 2 + 0.1, '#4a4a50')
+    }
+    b.finish(0.4, 0.4).box(side * 1.5, 2.93, 0, 0.05, 0.05, HALF * 2, '#6d7072')
+  }
+  running(b, false)
+  return b.geometry()
+}
+
 export function metroCoach(cab: boolean) {
   const b = new Blocks()
   const silver = '#d7dbe0'
