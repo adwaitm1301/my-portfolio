@@ -14,7 +14,7 @@ const metrics = [
   {
     number: '2029',
     label: 'Graduating',
-    context: 'Computer science student at BITS Pilani, looking for machine learning and software internships',
+    context: 'Second-year computer science student at BITS Pilani, seeking machine learning internships',
   },
 ]
 

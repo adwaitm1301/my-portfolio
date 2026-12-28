@@ -10,7 +10,7 @@ export default function Footer() {
               Adwait M.
             </p>
             <p className="mt-3 max-w-sm font-serif text-lg italic text-neutral-400">
-              Building AI systems that actually learn.
+              Computer science student focused on machine learning.
             </p>
           </div>
           <div className="flex gap-16 font-display text-sm">

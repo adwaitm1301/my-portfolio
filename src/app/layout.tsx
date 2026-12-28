@@ -34,33 +34,33 @@ const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.adwait.site'
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: 'Adwait M. | Building AI systems that actually learn',
+    default: 'Adwait M. | CS student focused on machine learning',
     template: '%s | Adwait M.',
   },
   description:
-    'Student at BITS Pilani. I build machine learning projects like Argue Back, and my code is part of Apache Superset and OpenAI Whisper.',
+    'Second-year computer science student at BITS Pilani, focused on machine learning. Research projects in PyTorch and Z3, and code merged into Apache Superset and OpenAI Whisper.',
   keywords: [
     'Adwait M',
     'machine learning',
     'deep learning',
     'open source',
     'BITS Pilani',
-    'full-stack developer',
+    'machine learning internship',
     'AI portfolio',
   ],
   openGraph: {
     type: 'website',
     url: siteUrl,
     siteName: 'Adwait M.',
-    title: 'Adwait M. | Building AI systems that actually learn',
+    title: 'Adwait M. | CS student focused on machine learning',
     description:
-      'Student at BITS Pilani. I build machine learning systems, from training the model to putting it online.',
+      'Second-year computer science student at BITS Pilani, focused on machine learning. Research projects in PyTorch and Z3, and code merged into Apache Superset and OpenAI Whisper.',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Adwait M. | Building AI systems that actually learn',
+    title: 'Adwait M. | CS student focused on machine learning',
     description:
-      'Student at BITS Pilani. I build machine learning systems, from training the model to putting it online.',
+      'Second-year computer science student at BITS Pilani, focused on machine learning. Research projects in PyTorch and Z3, and code merged into Apache Superset and OpenAI Whisper.',
   },
   robots: {
     index: true,

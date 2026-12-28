@@ -715,7 +715,7 @@
     font-size: clamp(40px, 13.4vw, 76px);
   }
   .h-intro .h-uni {
-    font-size: min(0.8em, 8.1vw);
+    font-size: min(0.8em, 7.4vw);
   }
   .h-intro .h-row {
     gap: 8px;

@@ -9,7 +9,7 @@ export const stops: Stop[] = [
   {
     name: 'Start',
     title: 'Adwait M.',
-    body: 'I study computer science at BITS Pilani and build things with machine learning.',
+    body: 'I’m a second-year computer science student at BITS Pilani, focused on machine learning.',
   },
   {
     name: 'Self-Healing NCA',

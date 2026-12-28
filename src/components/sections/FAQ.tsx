@@ -7,7 +7,7 @@ const FAQS: FAQItem[] = [
   {
     question: 'What projects have you shipped?',
     answer:
-      'Argue Back, a Chrome extension that checks AI answers. Cooperation Arena, an experiment on trust written in Java. And a website for a coaching business, with a study self test. Right now I am working on three research projects. Loophole Finder finds mistakes when AI turns written rules into computer logic. Self-Healing NCA is a small model I trained to grow a picture from one pixel. Teaching it to repair damage comes next. Grokking Efficiency looks at models that memorise first and understand later. Its first training run is done.',
+      'Argue Back, a Chrome extension that audits AI answers. Cooperation Arena, a multi-agent simulation in Java. And a full-stack website for a coaching business. I am also working on three research projects. Loophole Finder uses the Z3 solver to find errors in AI-written policy logic. Self-Healing NCA is a PyTorch model trained to grow an image from one cell, with damage repair next. Grokking Efficiency studies how networks move from memorising to generalising, and its longer training runs are under way.',
   },
   {
     question: 'Can I see your code?',
@@ -17,27 +17,27 @@ const FAQS: FAQItem[] = [
   {
     question: 'What are you currently learning?',
     answer:
-      'Deep learning beyond the basics, especially transformers (the design behind tools like ChatGPT) and how they behave while training. I am also learning to make models faster, and how to get them from raw data to a working product.',
+      'Deep learning, with a focus on training dynamics: how and when a model starts to generalise. I am also studying transformers, the architecture behind models like ChatGPT, and how to run models efficiently.',
   },
   {
     question: 'What made you interested in ML?',
     answer:
-      'You cannot fool yourself in it. A model either works on data it has never seen or it does not, and the numbers tell you which. Building my own projects taught me that the hard part is often not the model itself. It is messy data, fair testing, and making it work for real users.',
+      'The results can be tested. A model either works on data it has never seen or it does not, and the numbers show which. Building my own projects also taught me that clean data and fair evaluation matter as much as the model.',
   },
   {
     question: 'How do I connect with you?',
     answer:
-      'Send an email or book a call. I reply within 24 hours. I am happy to talk about research internships, open source work, or interesting computer science problems.',
+      'Send an email or book a call. I reply within 24 hours. I am happy to talk about internships, projects or open source work.',
   },
   {
     question: 'What internships are you looking for?',
     answer:
-      'Machine learning and software internships with a research side. I graduate in 2029, so I want to spend real time on one hard problem instead of small odd tasks. I am based in Mumbai and happy to work remotely.',
+      'Machine learning and AI internships, ideally with a research component. I am in my second year and graduate in 2029. I am based in Mumbai and available to work remotely.',
   },
   {
     question: 'What do you want to build long-term?',
     answer:
-      'AI that works outside a demo: accurate, fast and useful to real people. I am still deciding whether that means a startup, research or a bigger team. The problem matters more to me than the setting.',
+      'AI systems that are accurate, efficient and reliable enough for real use. I am open to pursuing that through research or in industry.',
   },
 ]
 

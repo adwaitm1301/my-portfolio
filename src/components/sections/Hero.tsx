@@ -32,16 +32,16 @@ export default function Hero() {
       <div className="h-intro">
         <h1
           className="font-display"
-          aria-label="Adwait M. Building AI systems that actually learn. Undergrad at BITS Pilani."
+          aria-label="Adwait M. CS student focused on machine learning. Second year at BITS Pilani."
         >
           <span aria-hidden="true">
             <Letters text="Adwait M." />
           </span>
           <span aria-hidden="true" className="h-build">
-            <Letters text="Building AI systems that actually learn" from={9} />
+            <Letters text="CS student focused on machine learning" from={9} />
           </span>
           <span aria-hidden="true" className="h-uni font-serif">
-            <Letters text="Undergrad @ BITS Pilani." from={44} />
+            <Letters text="Second year @ BITS Pilani." from={44} />
           </span>
         </h1>
         <div className="h-row">

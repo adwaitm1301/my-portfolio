@@ -1,8 +1,8 @@
 export default function Contact() {
   return (
     <section id="contact" className="h-contact">
-      <h2 className="font-display">Let’s work on something hard</h2>
-      <p>I’m looking for machine learning internships with a research side. Based in Mumbai, happy to work remotely.</p>
+      <h2 className="font-display">Open to ML internships</h2>
+      <p>I’m looking for an internship in AI or machine learning, ideally with a research component. Based in Mumbai and available to work remotely.</p>
       <div className="h-row">
         <a href="mailto:adwait.m.1301@gmail.com" className="h-btn h-btn-ink">
           Email me
