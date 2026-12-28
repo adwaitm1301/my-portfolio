@@ -7,6 +7,7 @@ export const projects: Project[] = [
     description:
       'AI models can turn a written rule into computer logic, but they often get it wrong and allow things the rule forbids. My tool finds these gaps with a logic checker (Z3) and closes them. In the first test it closed every gap in two of three airline rules. The third came out too strict, which it cannot fix yet.',
     link: 'https://github.com/adwaitm1301/loophole-finder',
+    page: '/loophole-finder',
     tags: ['Python', 'Z3', 'Logic checking', 'AI models'],
     status: 'Research, first results',
   },
@@ -14,16 +15,16 @@ export const projects: Project[] = [
     id: 'self-healing-nca',
     title: 'Self-Healing NCA',
     description:
-      'A picture where every pixel follows the same tiny AI rule. The goal is to grow a flower from a single pixel and have it repair itself when part of it is erased, repeating a result published in 2020. The model is written and passes its checks. Training comes next, so there are no results yet.',
+      'A picture where every pixel follows the same tiny AI rule. I trained it to grow a flower from a single pixel, repeating a result published in 2020. Growing works. Nobody taught it to repair damage, yet it already regrows some lost parts. Next I will train it on damage, so it can heal from any hit.',
     link: 'https://github.com/adwaitm1301/self-healing-nca',
     tags: ['Python', 'PyTorch', 'Deep learning'],
-    status: 'In progress',
+    status: 'Growing works, healing next',
   },
   {
     id: 'grokking-efficiency',
     title: 'Grokking Efficiency',
     description:
-      'Some AI models memorise the answers first and only understand the pattern much later. This is called grokking. I am rebuilding a recent study, on a smaller scale, to see whether it changes how efficiently a model trains. The first run has memorised everything and understood nothing yet. Measuring energy comes next.',
+      'Some AI models memorise the answers first and only understand the pattern much later. This is called grokking. I am rebuilding a recent study, on a smaller scale, to see whether it changes how efficiently a model trains. The first run has memorised everything and understood nothing yet. Longer runs, with the energy measured, are under way.',
     link: 'https://github.com/adwaitm1301/grokking-efficiency',
     tags: ['Python', 'PyTorch', 'Deep learning'],
     status: 'In progress, first run done',

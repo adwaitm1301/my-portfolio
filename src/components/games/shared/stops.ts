@@ -14,7 +14,7 @@ export const stops: Stop[] = [
   {
     name: 'Self-Healing NCA',
     title: 'Self-Healing NCA',
-    body: 'What I’m working on now. Every pixel follows the same small PyTorch model, with the goal of growing a flower from one pixel and repairing it after damage. The model is written but not trained yet, so there are no results so far.',
+    body: 'What I’m working on now. Every pixel follows the same small PyTorch model, and together they grow a flower from one pixel. That part is trained and works. Teaching it to repair any damage comes next.',
     links: [{ label: 'See the code', href: 'https://github.com/adwaitm1301/self-healing-nca' }],
   },
   {
@@ -50,7 +50,7 @@ export const stops: Stop[] = [
     name: 'Loophole Finder',
     title: 'Loophole Finder',
     body: 'Language models turn written policies into logic that is often too loose. This uses the Z3 solver to find what the logic allows but the English rule forbids, then blocks it.',
-    links: [{ label: 'Read the results', href: 'https://github.com/adwaitm1301/loophole-finder' }],
+    links: [{ label: 'Read the results', href: '/loophole-finder' }],
   },
   {
     name: 'Contact',

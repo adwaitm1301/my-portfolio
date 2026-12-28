@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { useInView, useReducedMotion } from 'framer-motion'
+import { Cells, SIZE } from './cells'
 
 /* ---------- Loophole Finder: numbers are the "Cancel" row of the repo's results table ---------- */
 
@@ -218,97 +219,82 @@ export function LevelDemo() {
   )
 }
 
-/* ---------- Self-Healing NCA: the repo's target flower, with a hand-written rule standing in for the untrained model ---------- */
+/* ---------- Self-Healing NCA: the trained model itself, growing and repairing its flower live ---------- */
 
-const N = 40
-type Ink = [number, number, number]
-
-/** The same flower as `src/utils.py` draws: a stem, a leaf, five petals and a middle. */
-function flower() {
-  const px: (Ink | null)[] = Array(N * N).fill(null)
-  const disc = (cx: number, cy: number, rx: number, ry: number, ink: Ink, a = 0) => {
-    for (let i = 0; i < N * N; i++) {
-      const x = (((i % N) + 0.5) / N) * 2 - 1 - cx
-      const y = ((Math.floor(i / N) + 0.5) / N) * 2 - 1 - cy
-      const u = Math.cos(a) * x + Math.sin(a) * y
-      const v = Math.cos(a) * y - Math.sin(a) * x
-      if ((u / rx) ** 2 + (v / ry) ** 2 <= 1) px[i] = ink
-    }
-  }
-  disc(0, 0.45, 0.07, 0.45, [36, 128, 62])
-  disc(0.27, 0.55, 0.28, 0.12, [36, 128, 62], -0.6)
-  for (let k = 0; k < 5; k++) {
-    const a = -Math.PI / 2 + (k * 2 * Math.PI) / 5
-    disc(0.32 * Math.cos(a), -0.25 + 0.32 * Math.sin(a), 0.3, 0.19, [226, 62, 132], a)
-  }
-  disc(0, -0.25, 0.2, 0.2, [255, 204, 38])
-  return px
-}
-const SEED = N * 24 + N / 2
+/** The part of the grid that is shown, and how long the cells keep going after the last touch. */
+const [FROM, SHOWN] = [10, 52]
+const AWAKE = 420
 
 export function HealDemo() {
   const canvas = useRef<HTMLCanvasElement>(null)
   const seen = useInView(canvas, { amount: 0.4 })
   const still = useReducedMotion()
-  const grid = useRef<{ goal: (Ink | null)[]; on: boolean[] } | null>(null)
-  const [hurt, setHurt] = useState(0)
+  const cells = useRef<Cells | null>(null)
+  const left = useRef(AWAKE)
+  const [state, setState] = useState<'wait' | 'ready' | 'broken'>('wait')
 
-  const paint = () => {
-    const c = canvas.current?.getContext('2d')
-    if (!c || !grid.current) return
-    const { goal, on } = grid.current
-    c.clearRect(0, 0, N, N)
-    goal.forEach((ink, i) => {
-      if (!ink || !on[i]) return
-      c.fillStyle = `rgb(${ink.join(' ')})`
-      c.fillRect(i % N, Math.floor(i / N), 1, 1)
-    })
-  }
-
-  // a gap fills in when a neighbour is alive and its turn comes up, until nothing is missing
   useEffect(() => {
-    if (!seen) return
-    grid.current ??= { goal: flower(), on: Array(N * N).fill(false) }
-    const { goal, on } = grid.current
-    if (!on.some(Boolean)) on[SEED] = true
-    const t = setInterval(() => {
-      const was = on.slice()
-      let missing = false
-      goal.forEach((ink, i) => {
-        if (!ink || was[i]) return
-        missing = true
-        const near = [i - 1, i + 1, i - N, i + N, i - N - 1, i - N + 1, i + N - 1, i + N + 1].some((j) => was[j])
-        if (still || (near && Math.random() < 0.3)) on[i] = true
+    if (!seen || cells.current) return
+    let gone = false
+    fetch('/models/flower.bin')
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
+      .then((b) => {
+        if (gone) return
+        cells.current = new Cells(new Float32Array(b))
+        setState('ready')
       })
-      paint()
-      if (!missing) clearInterval(t)
-    }, still ? 700 : 70)
-    paint()
+      .catch(() => !gone && setState('broken'))
+    return () => {
+      gone = true
+    }
+  }, [seen])
+
+  useEffect(() => {
+    if (!seen || state !== 'ready') return
+    const ctx = canvas.current?.getContext('2d')
+    const c = cells.current!
+    if (!ctx) return
+    const img = ctx.createImageData(SIZE, SIZE)
+    const t = setInterval(() => {
+      if (left.current <= 0) return
+      // without motion, a burst of steps at a time instead of growth to watch
+      for (let k = still ? 20 : 1; k > 0; k--) c.step()
+      left.current -= still ? 20 : 1
+      c.paint(img.data)
+      ctx.putImageData(img, -FROM, -FROM)
+    }, still ? 1200 : 45)
     return () => clearInterval(t)
-  }, [seen, still, hurt])
+  }, [seen, still, state])
 
   const erase = (x: number, y: number, r: number) => {
-    if (!grid.current) return
-    const { on } = grid.current
-    for (let i = 0; i < N * N; i++) if (Math.hypot((i % N) + 0.5 - x, Math.floor(i / N) + 0.5 - y) < r) on[i] = false
-    paint()
-    setHurt((n) => n + 1)
+    cells.current?.erase(x, y, r)
+    left.current = AWAKE
   }
   const rub = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const b = e.currentTarget.getBoundingClientRect()
-    erase(((e.clientX - b.left) / b.width) * N, ((e.clientY - b.top) / b.height) * N, 4)
+    erase(FROM + ((e.clientX - b.left) / b.width) * SHOWN, FROM + ((e.clientY - b.top) / b.height) * SHOWN, 4)
   }
 
   return (
     <div className="d-heal">
-      <canvas ref={canvas} width={N} height={N} role="img" aria-label="A pixel flower that grows back when part of it is erased" onPointerDown={rub} onPointerMove={(e) => (e.buttons || e.pointerType === 'mouse') && rub(e)} />
+      <canvas ref={canvas} width={SHOWN} height={SHOWN} role="img" aria-label="A pixel flower, grown from one pixel by a small AI model. Erase part of it and the model tries to repair it." onPointerDown={rub} onPointerMove={(e) => e.buttons && rub(e)} />
       <div className="d-foot">
-        <button type="button" className="h-btn h-btn-ink" onClick={() => erase(N * (0.3 + Math.random() * 0.4), N * (0.2 + Math.random() * 0.4), 10)}>
+        <button type="button" className="h-btn h-btn-ink" disabled={state !== 'ready'} onClick={() => erase(SIZE * (0.34 + Math.random() * 0.32), SIZE * (0.26 + Math.random() * 0.42), 8)}>
           Damage it
         </button>
-        <span>Or rub it out yourself</span>
+        <button type="button" className="d-again" disabled={state !== 'ready'} onClick={() => {
+            cells.current?.seed()
+            left.current = AWAKE
+          }}
+        >
+          Regrow from one pixel
+        </button>
       </div>
-      <small>This shows the idea with a simple hand-written rule. It is not the AI model, which has not been trained yet.</small>
+      <small>
+        {state === 'broken'
+          ? 'The model could not be loaded. Reload the page to try again.'
+          : 'This is my trained model, running in your browser. It only learned to grow, not to heal. It still repairs petals and the leaf, but a hit to the centre often goes wrong.'}
+      </small>
     </div>
   )
 }

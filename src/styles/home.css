@@ -747,3 +747,10 @@
     padding-block: 4px;
   }
 }
+
+.d-again {
+  font-weight: 700;
+  text-align: right;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}

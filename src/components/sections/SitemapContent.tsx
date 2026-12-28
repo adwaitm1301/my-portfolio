@@ -20,6 +20,11 @@ const siteStructure = [
     description: 'Projects, with links to the code',
   },
   {
+    title: 'Loophole Finder',
+    href: '/loophole-finder',
+    description: 'My research project: the problem, the method, the results and what failed',
+  },
+  {
     title: 'Impact',
     href: '/impact',
     description: 'Accepted code changes and my latest projects',

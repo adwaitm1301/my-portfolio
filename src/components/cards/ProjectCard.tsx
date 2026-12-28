@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { Project } from '@/lib/types'
 import { ArenaDemo, ArgueDemo, GrokDemo, LevelDemo, HealDemo, LoopholeDemo } from './demos'
 
@@ -18,7 +19,11 @@ export default function ProjectCard({ project, lead = false }: { project: Projec
       <div className="h-demo">{look?.demo}</div>
       <div className="h-about">
         <h3 className="font-display">
-          {project.link ? (
+          {project.page ? (
+            <Link href={project.page} className="h-btn-title">
+              {project.title}
+            </Link>
+          ) : project.link ? (
             <a href={project.link} className="h-btn-title" target="_blank" rel="noopener noreferrer">
               {project.title}
             </a>
