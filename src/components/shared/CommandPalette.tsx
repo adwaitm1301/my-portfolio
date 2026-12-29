@@ -46,7 +46,8 @@ const LinkIcon = (
 
 const COMMANDS: CommandItem[] = [
   { id: 'home', label: 'Home', hint: '/', section: 'Pages', icon: PageIcon, perform: (r) => r.push('/') },
-  { id: 'impact', label: 'Impact & Proof', hint: '/impact', section: 'Pages', icon: PageIcon, perform: (r) => r.push('/impact') },
+  { id: 'loophole-page', label: 'Loophole Finder: results', hint: '/loophole-finder', section: 'Pages', icon: PageIcon, perform: (r) => r.push('/loophole-finder') },
+  { id: 'nca-page', label: 'Self-Healing NCA: results', hint: '/self-healing-nca', section: 'Pages', icon: PageIcon, perform: (r) => r.push('/self-healing-nca') },
   ...projects
     .filter((p) => p.link)
     .map((p): CommandItem => ({ id: p.id, label: p.title, hint: p.link!.replace('https://', ''), section: 'Projects', icon: ProjectIcon, perform: () => window.open(p.link, '_blank') })),

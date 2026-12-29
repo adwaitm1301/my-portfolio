@@ -7,7 +7,6 @@ import '@/styles/globals.css'
 import Navigation from '@/components/layout/Navigation'
 import Footer from '@/components/layout/Footer'
 import CommandPalette from '@/components/shared/CommandPalette'
-import EasterEggs from '@/components/shared/EasterEggs'
 import SiteChrome from '@/components/shared/SiteChrome'
 
 const funnel = Funnel_Display({
@@ -91,12 +90,9 @@ export default function RootLayout({
         <SiteChrome>
         <Footer />
         <CommandPalette />
-        <EasterEggs />
         </SiteChrome>
         <Analytics />
         <SpeedInsights />
-
-        {/* Easter eggs unlocked! Try: Ctrl+Shift+M (matrix mode), Ctrl+Shift+S (stock crash), type "cheat", visit at midnight, or find more... */}
       </body>
     </html>
   )

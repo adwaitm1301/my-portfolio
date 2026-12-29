@@ -1,7 +1,7 @@
 import SitemapContent from '@/components/sections/SitemapContent'
 
 export const metadata = {
-  title: 'Sitemap | Adwait M.',
+  title: 'Sitemap',
   description: 'Navigate the full structure of the portfolio.',
 }
 

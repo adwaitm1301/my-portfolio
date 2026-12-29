@@ -25,9 +25,34 @@ const siteStructure = [
     description: 'My research project: the problem, the method, the results and what failed',
   },
   {
-    title: 'Impact',
-    href: '/impact',
-    description: 'Accepted code changes and my latest projects',
+    title: 'Self-Healing NCA',
+    href: '/self-healing-nca',
+    description: 'A model that grows a flower and repairs it, and my experiment on training with damage',
+  },
+  {
+    title: 'Open source',
+    href: '/#open-source',
+    description: 'My code changes accepted into other people’s projects',
+  },
+  {
+    title: 'Eight fares before dark',
+    href: '/journey/drive',
+    description: 'A taxi game set in Mumbai',
+  },
+  {
+    title: 'Seven cars, one Grand Prix',
+    href: '/journey/train',
+    description: 'Race seven AI drivers that learned by crashing',
+  },
+  {
+    title: 'Fool the AI',
+    href: '/journey/draw',
+    description: 'Draw something and watch a model I trained guess it',
+  },
+  {
+    title: 'Contact',
+    href: '/#contact',
+    description: 'Email me or book a call',
   },
 ]
 

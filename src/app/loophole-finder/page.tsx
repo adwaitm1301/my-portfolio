@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   title: 'Loophole Finder',
   description: ABOUT,
   alternates: { canonical: '/loophole-finder' },
-  openGraph: { title: 'Loophole Finder', description: ABOUT, url: '/loophole-finder' },
+  openGraph: { title: 'Loophole Finder', description: ABOUT, url: '/loophole-finder', images: '/opengraph-image.jpg' },
 }
 
 /* Every number here is from the repo's results/scores.csv and results/judge_accuracy.csv, with qwen3.5 as the judge. */

@@ -17,6 +17,7 @@ export const projects: Project[] = [
     description:
       'A neural cellular automaton in PyTorch: one network with 8,336 parameters, shared by every cell, grows a flower from a single cell and repairs it after damage. It reproduces a 2020 paper. I then compared training with and without damage: in three of four tests, damage training had fewer bad failures, but large cuts still do not always heal.',
     link: 'https://github.com/adwaitm1301/self-healing-nca',
+    page: '/self-healing-nca',
     tags: ['Python', 'PyTorch', 'Deep learning'],
     status: 'Research, trained and measured',
   },
@@ -61,6 +62,5 @@ export const projects: Project[] = [
     description:
       'A full-stack website for a coaching practice. Visitors complete a self-assessment across 27 categories and receive a personalised, printable report.',
     tags: ['Next.js', 'TypeScript', 'Prisma'],
-    status: 'Live',
   },
 ]

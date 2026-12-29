@@ -102,8 +102,7 @@ body a:not([class*="btn"]):not([class*="button"]):not([class*="nav"]):not([class
   footer,
   .fixed,
   [role="button"],
-  .CommandPalette,
-  .EasterEggs {
+  .CommandPalette {
     display: none !important;
   }
 

@@ -48,8 +48,8 @@ export default function Hero() {
           <a className="h-btn h-btn-paper" href="#work">
             See the work
           </a>
-          <a className="h-btn h-btn-line" href="#play">
-            Interactive projects
+          <a className="h-btn h-btn-line" href="#contact">
+            Contact me
           </a>
         </div>
       </div>

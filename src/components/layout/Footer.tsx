@@ -21,8 +21,8 @@ export default function Footer() {
               <Link href="/#work" className="transition-colors hover:text-accent">
                 Work
               </Link>
-              <Link href="/impact" className="transition-colors hover:text-accent">
-                Impact
+              <Link href="/#open-source" className="transition-colors hover:text-accent">
+                Open source
               </Link>
             </div>
             <div className="flex flex-col gap-3">

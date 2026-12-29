@@ -44,7 +44,7 @@ npm start
 
 ```
 src/
-├── app/              Next.js routes (home, impact, the games)
+├── app/              Next.js routes (home, project pages, the games)
 ├── components/
 │   ├── sections/     the actual page blocks: hero, about, FAQ, etc.
 │   ├── shared/        reusable bits: nav, shader background, command palette
@@ -56,7 +56,6 @@ src/
 ## a few things worth poking at
 
 - `Ctrl+K` opens a command palette for jumping around the site
-- there's a couple of easter eggs hidden in here if you look for them
 - the background is an animated shader, not a video or gif
 
 ## why this exists

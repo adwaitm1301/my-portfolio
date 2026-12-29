@@ -11,8 +11,7 @@ export default function Navigation() {
   const [scrolled, setScrolled] = useState(false)
 
   useEffect(() => {
-    if (pathname === '/') setActiveTab('work')
-    else if (pathname.includes('/impact')) setActiveTab('impact')
+    setActiveTab('work')
   }, [pathname])
 
   useEffect(() => {
@@ -23,9 +22,9 @@ export default function Navigation() {
 
   const navItems = [
     { id: 'work', label: 'Work', href: '/#work' },
-    { id: 'impact', label: 'Impact', href: '/impact' },
     { id: 'github', label: 'GitHub', href: 'https://github.com/adwaitm1301' },
     { id: 'linkedin', label: 'LinkedIn', href: 'https://www.linkedin.com/in/adwaitm1301/' },
+    { id: 'contact', label: 'Contact', href: '/#contact' },
   ]
 
   return (

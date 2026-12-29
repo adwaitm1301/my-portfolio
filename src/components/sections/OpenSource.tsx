@@ -85,6 +85,14 @@ export default function OpenSource() {
             </a>
           ))}
         </div>
+        <a
+          href="https://github.com/adwaitm1301"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="h-btn h-btn-ink mt-10"
+        >
+          All my code on GitHub
+        </a>
       </div>
     </section>
   )
