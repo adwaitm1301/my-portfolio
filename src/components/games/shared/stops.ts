@@ -14,14 +14,13 @@ export const stops: Stop[] = [
   {
     name: 'Self-Healing NCA',
     title: 'Self-Healing NCA',
-    body: 'What I’m working on now. Every pixel follows the same small PyTorch model, and together they grow a flower from one pixel. That part is trained and works. Teaching it to repair any damage comes next.',
+    body: 'Every pixel follows the same small PyTorch model. Together they grow a flower from one pixel and repair it after damage. Small holes heal well. Big cuts do not always.',
     links: [{ label: 'See the code', href: 'https://github.com/adwaitm1301/self-healing-nca' }],
   },
   {
     name: '1NE Level Up',
     title: '1NE Level Up',
     body: 'A live site for a coaching practice. Its self assessment scores a student across 27 categories and turns the result into a printable report.',
-    links: [{ label: 'See the code', href: 'https://github.com/adwaitm1301/one-level-up' }],
   },
   {
     name: 'Argue Back',
@@ -74,7 +73,7 @@ export const stops: Stop[] = [
   {
     name: 'Grokking Efficiency',
     title: 'Grokking Efficiency',
-    body: 'Some models memorise first and understand much later, which is called grokking. I’m rebuilding a study of whether that changes how efficiently they train. My first run gets every practised sum right and about 1% of new ones. Measuring energy comes next.',
+    body: 'Some models memorise first and understand much later, which is called grokking. I rebuilt a study of whether that changes how efficiently they train. With a method called Orthograd it got 27% of new sums right, against 19% without it, but the sudden jump never came.',
     links: [{ label: 'See the code', href: 'https://github.com/adwaitm1301/grokking-efficiency' }],
   },
 ]

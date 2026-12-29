@@ -15,19 +15,19 @@ export const projects: Project[] = [
     id: 'self-healing-nca',
     title: 'Self-Healing NCA',
     description:
-      'A neural cellular automaton in PyTorch: one network with 8,336 parameters, shared by every cell. I trained it to grow an image from a single cell, reproducing a 2020 paper. It was never trained on damage, yet it already regrows some missing parts. Training for full repair is next.',
+      'A neural cellular automaton in PyTorch: one network with 8,336 parameters, shared by every cell, grows a flower from a single cell and repairs it after damage. It reproduces a 2020 paper. I then compared training with and without damage: in three of four tests, damage training had fewer bad failures, but large cuts still do not always heal.',
     link: 'https://github.com/adwaitm1301/self-healing-nca',
     tags: ['Python', 'PyTorch', 'Deep learning'],
-    status: 'Growing works, healing next',
+    status: 'Research, trained and measured',
   },
   {
     id: 'grokking-efficiency',
     title: 'Grokking Efficiency',
     description:
-      'Grokking is when a neural network memorises its training data and only generalises much later. I am re-implementing a 2026 study, at a smaller scale, on whether this changes training efficiency. The baseline reached 100% training accuracy and about 1% test accuracy after 500 epochs. Longer runs with measured energy use are under way.',
+      'Grokking is when a neural network memorises its training data and only generalises much later. I re-implemented a 2026 study at a smaller scale, with three seeds and 20,000 epochs per run. With a gradient method called Orthograd, test accuracy reached 27%, against 19% without it, but full grokking never appeared, so the paper’s claim about efficiency remains untested.',
     link: 'https://github.com/adwaitm1301/grokking-efficiency',
     tags: ['Python', 'PyTorch', 'Deep learning'],
-    status: 'In progress, first run done',
+    status: 'Research, first results',
   },
   {
     id: 'argue-back',
@@ -42,7 +42,7 @@ export const projects: Project[] = [
     id: 'cooperation-arena',
     title: 'Cooperation Arena',
     description:
-      'A multi-agent simulation of the iterated prisoner’s dilemma, a classic model of trust. Strategies compete and evolve over generations, alongside a reinforcement learning agent. Written in Java with no external libraries.',
+      'A multi-agent simulation of the iterated prisoner’s dilemma, a classic model of trust, in plain Java with no libraries. When 5% of moves were flipped by mistake, the strategy that copies its opponent survived in 88% of 500 runs, against 37% with no mistakes. It also includes a Q-learning agent.',
     link: 'https://github.com/adwaitm1301/cooperation-arena',
     tags: ['Java', 'Game theory', 'Reinforcement Learning'],
   },
@@ -51,7 +51,6 @@ export const projects: Project[] = [
     title: '1NE Level Up',
     description:
       'A full-stack website for a coaching practice. Visitors complete a self-assessment across 27 categories and receive a personalised, printable report.',
-    link: 'https://github.com/adwaitm1301/one-level-up',
     tags: ['Next.js', 'TypeScript', 'Prisma'],
     status: 'Live',
   },

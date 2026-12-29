@@ -7,7 +7,7 @@ const SEES = CH * 3
 const HIDDEN = 128
 const CELLS = SIZE * SIZE
 const ALIVE = 0.1
-/** public/models/flower.bin: 32-bit weights, in the order hidden, hidden bias, out, out bias. */
+/** public/models/flower-heal.bin: 32-bit weights, in the order hidden, hidden bias, out, out bias. */
 export const WEIGHTS = SEES * HIDDEN + HIDDEN + HIDDEN * CH + CH
 
 export class Cells {

@@ -236,7 +236,7 @@ export function HealDemo() {
   useEffect(() => {
     if (!seen || cells.current) return
     let gone = false
-    fetch('/models/flower.bin')
+    fetch('/models/flower-heal.bin')
       .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
       .then((b) => {
         if (gone) return
@@ -293,17 +293,18 @@ export function HealDemo() {
       <small>
         {state === 'broken'
           ? 'The model could not be loaded. Reload the page to try again.'
-          : 'This is my trained model, running in your browser. It only learned to grow, not to heal. It still repairs petals and the leaf, but a hit to the centre often goes wrong.'}
+          : 'This is my trained model, running in your browser. It practised on damage, so it repairs holes well. Erase half the flower and it may not fully recover.'}
       </small>
     </div>
   )
 }
 
-/* ---------- Grokking Efficiency: accuracy from the repo's results/baseline_seed0.csv, at step 1 and then every 20 ---------- */
+/* ---------- Grokking Efficiency: accuracy on unseen sums, from the repo's results/runs/long_*_f32_*.csv.
+   The mean of three seeds, at the start and then every 500 epochs, each over the 200 epochs around it ---------- */
 
-const SEEN = [0.9, 2.5, 1.7, 6.3, 8.9, 13.7, 22.4, 34.8, 48.8, 63, 76.3, 88, 96.2, 99.6, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100]
-const UNSEEN = [0.9, 0.2, 0.4, 0, 0, 0, 0, 0, 0, 0.1, 0.1, 0.2, 0.3, 0.3, 0.4, 0.4, 0.5, 0.6, 0.8, 0.9, 1, 1, 1, 1, 1.1, 1.2]
-const curve = (l: number[]) => l.map((v, i) => `${i ? 'L' : 'M'}${i * 12} ${(104 - v).toFixed(1)}`).join('')
+const PLAIN = [0.9, 1.7, 3.8, 6.1, 8.8, 11.1, 12, 12.1, 12.2, 13, 13.7, 13.9, 13.7, 14.2, 14.7, 14.8, 14.6, 15.1, 15.6, 15.8, 15.9, 16, 16.5, 16.8, 17, 16.7, 17, 17.9, 18.2, 17.9, 17.4, 18.1, 18.7, 18.8, 18.5, 18.3, 19.1, 19.4, 19.5, 19.6, 17.7]
+const ORTHO = [0.9, 1.7, 3.8, 6.1, 8.8, 11.1, 12, 12.1, 12.2, 13, 13.7, 13.9, 13.7, 14.2, 14.7, 14.8, 14.6, 15.1, 15.6, 15.8, 15.9, 16, 16.5, 16.8, 16.9, 17, 17.3, 18, 18.3, 18.8, 18.2, 19.4, 19.9, 20, 20.4, 22, 22.6, 22.6, 23.4, 23.4, 26.8]
+const curve = (l: number[]) => l.map((v, i) => `${i ? 'L' : 'M'}${i * 7.5} ${(104 - (v * 100) / 30).toFixed(1)}`).join('')
 
 export function GrokDemo() {
   const ref = useRef<HTMLDivElement>(null)
@@ -312,20 +313,20 @@ export function GrokDemo() {
     <div ref={ref} className="d-grok" data-on={seen || undefined}>
       <dl>
         <div>
-          <dt>Sums it practised</dt>
-          <dd>100%</dd>
+          <dt>Standard training</dt>
+          <dd>19%</dd>
         </div>
         <div>
-          <dt>Sums it never saw</dt>
-          <dd>1%</dd>
+          <dt>With Orthograd</dt>
+          <dd>27%</dd>
         </div>
       </dl>
-      <svg viewBox="0 0 300 108" role="img" aria-label="Accuracy over 500 training steps. On practised sums it climbs to 100 percent. On new sums it stays near 1 percent.">
+      <svg viewBox="0 0 300 108" role="img" aria-label="Accuracy on unseen sums over 20,000 epochs. Both runs climb slowly to about 17 percent. After Orthograd is switched on, that run ends at 27 percent and the standard one at 19 percent.">
         <path d="M0 4H300M0 54H300M0 104H300" stroke="#16131c33" />
-        <path d={curve(SEEN)} className="d-line" pathLength={1} stroke="#16131c" />
-        <path d={curve(UNSEEN)} className="d-line" pathLength={1} stroke="#b3201a" />
+        <path d={curve(PLAIN)} className="d-line" pathLength={1} stroke="#16131c" />
+        <path d={curve(ORTHO)} className="d-line" pathLength={1} stroke="#b3201a" />
       </svg>
-      <small>Correct answers over 500 training steps, from my first run. Random guessing would also score about 1%.</small>
+      <small>Accuracy on sums it never saw, over 20,000 epochs, averaged over three runs. Orthograd was switched on after about 12,000 to 14,000. The chart stops at 30%.</small>
     </div>
   )
 }
