@@ -30,6 +30,15 @@ export const projects: Project[] = [
     status: 'Research, first results',
   },
   {
+    id: 'catch-the-faker',
+    title: 'Catch the Faker',
+    description:
+      'Can you tell when a small language model is failing a test on purpose? This is a small replication of a 2026 study, extended with a detector that flags lopsided answer patterns and prompts that try to beat it. The code is tested, and my scoring reproduces the paper’s main figures for Llama 3 from its released answers. My own model runs come next.',
+    link: 'https://github.com/adwaitm1301/catch-the-faker',
+    tags: ['Python', 'Language models', 'AI safety'],
+    status: 'In progress, no results yet',
+  },
+  {
     id: 'argue-back',
     title: 'Argue Back',
     description:

@@ -41,6 +41,32 @@ export function LoopholeDemo() {
   )
 }
 
+/* ---------- Catch the Faker: letters picked by Llama-3-8B when told to do badly, percent of 1999 answers.
+   Counted from the data released with arXiv:2604.26206 (Cacioli, CC-BY 4.0), not from my own runs ---------- */
+
+const PICKED = [0.9, 3.9, 6.1, 2.7, 51.2, 17.2, 12.1, 1.5, 2.6, 1.9]
+
+export function FakerDemo() {
+  const ref = useRef<HTMLDivElement>(null)
+  const seen = useInView(ref, { once: true, amount: 0.5 })
+  const said = PICKED.map((n, i) => `${'ABCDEFGHIJ'[i]} ${Math.round(n)}%`).join(', ')
+  return (
+    <div ref={ref} className="d-fake" data-on={seen || undefined}>
+      <p>Told to fail the test, this AI answered E half the time.</p>
+      <div className="d-bars" role="img" aria-label={`How often it chose each answer: ${said}. An even spread would be 10% each.`}>
+        {PICKED.map((n, i) => (
+          <span key={i} data-top={n > 20 || undefined}>
+            <b>{Math.round(n)}%</b>
+            <i style={{ height: `${n * 2.6}px`, transitionDelay: `${i * 0.04}s` }} />
+            {'ABCDEFGHIJ'[i]}
+          </span>
+        ))}
+      </div>
+      <small>Llama 3 (8B) on 1,999 ten-option questions. An even spread would be 10% each. Data released with the paper (Cacioli, 2026), not from my own runs.</small>
+    </div>
+  )
+}
+
 /* ---------- Argue Back: the example from the product's own page ---------- */
 
 const ANSWER = [

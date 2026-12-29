@@ -17,7 +17,7 @@ const ADS: [string, string, string][] = [
   ['COOPERATION ARENA', '#e8b51c', '#15131b'],
   ['GROKKING EFFICIENCY', '#274b8c', '#f2c51d'],
   ['1NE LEVEL UP', '#e2632a', '#15131b'],
-  ['RANDOM SEED COFFEE', '#3a2219', '#f6dfb8'],
+  ['CATCH THE FAKER', '#3a2219', '#f6dfb8'],
   ['SELF-HEALING NCA', '#f4efe4', '#b3201a'],
   ['SOFTMAX SUSPENSION', '#0f5b63', '#f4efe4'],
   ['TRAIN  CRASH  REPEAT', '#15131b', '#f4efe4'],

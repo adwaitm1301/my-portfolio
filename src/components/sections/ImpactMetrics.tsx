@@ -7,9 +7,9 @@ const metrics = [
     context: 'In public projects: Apache Superset, OpenAI Whisper, ffn and book-to-skill. Three of the four came with tests',
   },
   {
-    number: '4',
+    number: '6',
     label: 'Projects Built',
-    context: 'A Chrome extension, a Java experiment on trust, a coaching website, and a tool that finds loopholes in AI-written rules. Two more are in progress',
+    context: 'Three machine learning and AI research projects, a Java simulation of trust, a Chrome extension and a coaching website. One more is in progress',
   },
   {
     number: '2029',

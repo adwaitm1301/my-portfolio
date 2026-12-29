@@ -1,11 +1,12 @@
 import Link from 'next/link'
 import { Project } from '@/lib/types'
-import { ArenaDemo, ArgueDemo, GrokDemo, LevelDemo, HealDemo, LoopholeDemo } from './demos'
+import { ArenaDemo, ArgueDemo, FakerDemo, GrokDemo, LevelDemo, HealDemo, LoopholeDemo } from './demos'
 
 const LOOK: Record<string, { bg: string; demo: React.ReactNode }> = {
   'loophole-finder': { bg: '#78c5cf', demo: <LoopholeDemo /> },
   'self-healing-nca': { bg: '#c3b1e8', demo: <HealDemo /> },
   'grokking-efficiency': { bg: '#ff9a7d', demo: <GrokDemo /> },
+  'catch-the-faker': { bg: '#e58aa4', demo: <FakerDemo /> },
   'argue-back': { bg: '#f3cd52', demo: <ArgueDemo /> },
   'cooperation-arena': { bg: '#c5d67c', demo: <ArenaDemo /> },
   'one-level-up': { bg: '#ffb040', demo: <LevelDemo /> },

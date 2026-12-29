@@ -7,7 +7,7 @@ const FAQS: FAQItem[] = [
   {
     question: 'What projects have you shipped?',
     answer:
-      'Argue Back, a Chrome extension that audits AI answers. Cooperation Arena, a multi-agent simulation in Java. And a full-stack website for a coaching business. I also have three research projects with first results. Loophole Finder uses the Z3 solver to find errors in AI-written policy logic. Self-Healing NCA is a PyTorch model that grows an image from one cell and repairs damage to it. Grokking Efficiency tests how networks move from memorising to generalising.',
+      'Argue Back, a Chrome extension that audits AI answers. Cooperation Arena, a multi-agent simulation in Java. And a full-stack website for a coaching business. I also have three research projects with first results. Loophole Finder uses the Z3 solver to find errors in AI-written policy logic. Self-Healing NCA is a PyTorch model that grows an image from one cell and repairs damage to it. Grokking Efficiency tests how networks move from memorising to generalising. My newest one, Catch the Faker, looks at whether you can tell when an AI is failing a test on purpose. Its code is ready and the experiments come next.',
   },
   {
     question: 'Can I see your code?',
