@@ -30,6 +30,11 @@ const siteStructure = [
     description: 'A model that grows a flower and repairs it, and my experiment on training with damage',
   },
   {
+    title: 'Emergent Babel',
+    href: '/emergent-babel',
+    description: 'Two bots invent a language, and what happens when the rules are broken',
+  },
+  {
     title: 'Open source',
     href: '/#open-source',
     description: 'My code changes accepted into other people’s projects',

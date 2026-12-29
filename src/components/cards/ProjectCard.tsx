@@ -1,10 +1,12 @@
 import Link from 'next/link'
 import { Project } from '@/lib/types'
+import { BabelDemo } from './babel'
 import { ArenaDemo, ArgueDemo, FakerDemo, GrokDemo, LevelDemo, HealDemo, LoopholeDemo } from './demos'
 
 const LOOK: Record<string, { bg: string; demo: React.ReactNode }> = {
   'loophole-finder': { bg: '#78c5cf', demo: <LoopholeDemo /> },
   'self-healing-nca': { bg: '#c3b1e8', demo: <HealDemo /> },
+  'emergent-babel': { bg: '#8db4f2', demo: <BabelDemo /> },
   'grokking-efficiency': { bg: '#ff9a7d', demo: <GrokDemo /> },
   'catch-the-faker': { bg: '#e58aa4', demo: <FakerDemo /> },
   'argue-back': { bg: '#f3cd52', demo: <ArgueDemo /> },

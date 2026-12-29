@@ -48,6 +48,7 @@ const COMMANDS: CommandItem[] = [
   { id: 'home', label: 'Home', hint: '/', section: 'Pages', icon: PageIcon, perform: (r) => r.push('/') },
   { id: 'loophole-page', label: 'Loophole Finder: results', hint: '/loophole-finder', section: 'Pages', icon: PageIcon, perform: (r) => r.push('/loophole-finder') },
   { id: 'nca-page', label: 'Self-Healing NCA: results', hint: '/self-healing-nca', section: 'Pages', icon: PageIcon, perform: (r) => r.push('/self-healing-nca') },
+  { id: 'babel-page', label: 'Emergent Babel: results', hint: '/emergent-babel', section: 'Pages', icon: PageIcon, perform: (r) => r.push('/emergent-babel') },
   ...projects
     .filter((p) => p.link)
     .map((p): CommandItem => ({ id: p.id, label: p.title, hint: p.link!.replace('https://', ''), section: 'Projects', icon: ProjectIcon, perform: () => window.open(p.link, '_blank') })),

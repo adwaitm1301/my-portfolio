@@ -797,3 +797,55 @@
   text-decoration: underline;
   text-underline-offset: 4px;
 }
+
+.d-babel > p {
+  min-height: 2.4em;
+  font-size: clamp(22px, 2vw, 30px);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.d-babel ul {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 16px;
+}
+.d-babel li {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 6px;
+  min-height: 112px;
+  padding: 10px 4px;
+  border-radius: 14px;
+  background: #fff5e2;
+}
+.d-babel li > svg {
+  width: 30px;
+  height: 30px;
+}
+.d-babel li b {
+  font-size: 24px;
+  line-height: 1;
+  letter-spacing: 0.06em;
+}
+.d-babel li[data-shared] b {
+  opacity: 0.45;
+}
+.d-babel li span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.d-babel li span svg {
+  width: 16px;
+  height: 16px;
+}
+.d-babel > small {
+  display: block;
+  margin-top: 14px;
+}

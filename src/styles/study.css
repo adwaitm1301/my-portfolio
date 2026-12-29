@@ -122,3 +122,91 @@
     grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
   }
 }
+.s-page header .d-babel > p {
+  max-width: none;
+  margin: 0;
+  font-size: clamp(22px, 2vw, 30px);
+  line-height: 1.2;
+}
+.s-page .d-babel li {
+  max-width: none;
+  line-height: 1.2;
+}
+.d-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 32px;
+}
+.d-tabs button {
+  padding: 11px 18px;
+  border: 2px solid #16131c;
+  border-radius: 12px;
+  font-size: 17px;
+  font-weight: 700;
+}
+.d-tabs button[aria-pressed='true'] {
+  background: #16131c;
+  color: #fff5e2;
+}
+.d-tabs button:focus-visible {
+  outline: 3px solid #16131c;
+  outline-offset: 3px;
+}
+.d-rules h3 {
+  font-size: 21px;
+  font-weight: 700;
+}
+.d-rules dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 48px;
+  margin: 14px 0 24px;
+}
+.d-rules dt {
+  font-weight: 600;
+}
+.d-rules dt i {
+  display: inline-block;
+  width: 18px;
+  height: 5px;
+  margin-right: 8px;
+  border-radius: 3px;
+  vertical-align: middle;
+}
+.d-rules dd {
+  font-size: clamp(38px, 4vw, 62px);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.045em;
+}
+.d-rules svg {
+  width: 100%;
+  overflow: visible;
+}
+.d-rules path {
+  fill: none;
+}
+.d-rules .d-line {
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  animation: d-draw 1.2s ease-out;
+}
+@keyframes d-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .d-rules .d-line {
+    animation: none;
+  }
+}
+.d-rules small {
+  display: block;
+  margin-top: 14px;
+  font-size: 15px;
+  font-weight: 500;
+}

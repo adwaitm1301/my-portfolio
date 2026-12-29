@@ -22,6 +22,16 @@ export const projects: Project[] = [
     status: 'Research, trained and measured',
   },
   {
+    id: 'emergent-babel',
+    title: 'Emergent Babel',
+    description:
+      'Two tiny bots invent a language from scratch in a signaling game, a small replication of a classic setup. Partners understand each other 99% of the time, but bots from different pairs do no better than guessing. I then broke the rules: I paid the sender to lie, charged for every letter, banned letters and added an eavesdropper, with 100 runs each.',
+    link: 'https://github.com/adwaitm1301/emergent-babel',
+    page: '/emergent-babel',
+    tags: ['Python', 'NumPy', 'Reinforcement Learning'],
+    status: 'Research, measured results',
+  },
+  {
     id: 'grokking-efficiency',
     title: 'Grokking Efficiency',
     description:
