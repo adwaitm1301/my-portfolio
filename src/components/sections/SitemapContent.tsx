@@ -35,6 +35,31 @@ const siteStructure = [
     description: 'Two bots invent a language, and what happens when the rules are broken',
   },
   {
+    title: 'Grokking Efficiency',
+    href: '/grokking-efficiency',
+    description: 'Rebuilding a study of memorising, understanding and training cost',
+  },
+  {
+    title: 'Catch the Faker',
+    href: '/catch-the-faker',
+    description: 'Can you tell when a small AI is failing a test on purpose?',
+  },
+  {
+    title: 'Argue Back',
+    href: '/argue-back',
+    description: 'A Chrome extension that takes AI answers apart',
+  },
+  {
+    title: 'Cooperation Arena',
+    href: '/cooperation-arena',
+    description: 'When cooperation survives, and my replication of an ICML 2025 experiment',
+  },
+  {
+    title: '1NE Level Up',
+    href: '/one-level-up',
+    description: 'A website and self-assessment for a coaching practice',
+  },
+  {
     title: 'Open source',
     href: '/#open-source',
     description: 'My code changes accepted into other people’s projects',

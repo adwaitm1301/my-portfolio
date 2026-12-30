@@ -37,6 +37,7 @@ export const projects: Project[] = [
     description:
       'Grokking is when a neural network memorises its training data and only generalises much later. I re-implemented a 2026 study at a smaller scale, with three seeds and 20,000 epochs per run. With a gradient method called Orthograd, test accuracy reached 27%, against 19% without it, but full grokking never appeared, so the paper’s claim about efficiency remains untested.',
     link: 'https://github.com/adwaitm1301/grokking-efficiency',
+    page: '/grokking-efficiency',
     tags: ['Python', 'PyTorch', 'Deep learning'],
     status: 'Research, first results',
   },
@@ -46,6 +47,7 @@ export const projects: Project[] = [
     description:
       'Can you tell when a small language model is failing a test on purpose? This is a small replication of a 2026 study, extended with a detector that flags lopsided answer patterns and prompts that try to beat it. The code is tested, and my scoring reproduces the paper’s main figures for Llama 3 from its released answers. My own model runs are under way.',
     link: 'https://github.com/adwaitm1301/catch-the-faker',
+    page: '/catch-the-faker',
     tags: ['Python', 'Language models', 'AI safety'],
     status: 'In progress, no results yet',
   },
@@ -53,8 +55,9 @@ export const projects: Project[] = [
     id: 'argue-back',
     title: 'Argue Back',
     description:
-      'A Chrome extension that audits AI answers on the page, without generating a new response. It labels each sentence as known, inferred or guessed, so readers can see which parts to verify.',
+      'A Chrome extension that audits AI answers on the page instead of trying to replace them. It labels each sentence as known, inferred or guessed, so readers can see which parts to verify.',
     link: 'https://argue-back.vercel.app',
+    page: '/argue-back',
     tags: ['TypeScript', 'Chrome Extension', 'AI'],
     status: 'Live',
   },
@@ -64,6 +67,7 @@ export const projects: Project[] = [
     description:
       'A multi-agent simulation of the iterated prisoner’s dilemma, a classic model of trust, in plain Java. With 5% of moves flipped by mistake, the strategy that copies its opponent survived in 88% of 500 runs, against 37% with no mistakes. I also replicated an ICML 2025 experiment on Q-learning agents. Cooperation was common and fell with more exploration, as in the paper, but it did not disappear where the paper says it should.',
     link: 'https://github.com/adwaitm1301/cooperation-arena',
+    page: '/cooperation-arena',
     tags: ['Java', 'Game theory', 'Reinforcement Learning'],
     status: 'Research, measured results',
   },
@@ -72,6 +76,7 @@ export const projects: Project[] = [
     title: '1NE Level Up',
     description:
       'A full-stack website for a coaching practice. Visitors complete a self-assessment across 27 categories and receive a personalised, printable report.',
+    page: '/one-level-up',
     tags: ['Next.js', 'TypeScript', 'Prisma'],
   },
 ]

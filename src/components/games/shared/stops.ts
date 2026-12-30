@@ -15,12 +15,12 @@ export const stops: Stop[] = [
     name: 'Self-Healing NCA',
     title: 'Self-Healing NCA',
     body: 'Every pixel follows the same small PyTorch model. Together they grow a flower from one pixel and repair it after damage. Small holes heal well. Big cuts do not always.',
-    links: [{ label: 'See the code', href: 'https://github.com/adwaitm1301/self-healing-nca' }],
+    links: [{ label: 'Read the results', href: '/self-healing-nca' }],
   },
   {
     name: '1NE Level Up',
     title: '1NE Level Up',
-    body: 'A live site for a coaching practice. Its self assessment scores a student across 27 categories and turns the result into a printable report.',
+    body: 'A site for a coaching practice. Its self assessment scores a student across 27 categories and turns the result into a printable report.',
   },
   {
     name: 'Argue Back',
@@ -32,7 +32,7 @@ export const stops: Stop[] = [
     name: 'Cooperation Arena',
     title: 'Cooperation Arena',
     body: 'Prisoner’s dilemma strategies compete, evolve over generations and face a Q-learning agent. Includes a replication of an ICML 2025 experiment. Plain Java, no libraries.',
-    links: [{ label: 'See the code', href: 'https://github.com/adwaitm1301/cooperation-arena' }],
+    links: [{ label: 'Read the results', href: '/cooperation-arena' }],
   },
   {
     name: 'Open source',
@@ -74,6 +74,6 @@ export const stops: Stop[] = [
     name: 'Grokking Efficiency',
     title: 'Grokking Efficiency',
     body: 'Some models memorise first and understand much later, which is called grokking. I rebuilt a study of whether that changes how efficiently they train. With a method called Orthograd it got 27% of new sums right, against 19% without it, but the sudden jump never came.',
-    links: [{ label: 'See the code', href: 'https://github.com/adwaitm1301/grokking-efficiency' }],
+    links: [{ label: 'Read the results', href: '/grokking-efficiency' }],
   },
 ]

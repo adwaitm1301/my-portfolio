@@ -3,7 +3,7 @@
   background: #78c5cf;
   color: #16131c;
 }
-.s-page header p {
+.s-page .h-title + p {
   max-width: 26ch;
   margin: 28px 0 32px;
   font-size: clamp(24px, 2.7vw, 42px);
@@ -24,7 +24,7 @@
   letter-spacing: -0.035em;
 }
 .s-page section p,
-.s-page li {
+.s-page :where(section) li {
   max-width: 62ch;
   font-size: clamp(18px, 1.35vw, 21px);
   font-weight: 500;
@@ -55,6 +55,9 @@
   margin-top: 28px;
   overflow-x: auto;
 }
+.s-table:first-child {
+  margin-top: 0;
+}
 .s-table table {
   width: 100%;
   min-width: 520px;
@@ -67,6 +70,15 @@
   border-bottom: 2px solid #16131c;
   text-align: left;
   vertical-align: bottom;
+}
+.s-table tr > :last-child {
+  padding-right: 0;
+}
+@media (max-width: 600px) {
+  .s-table th,
+  .s-table td {
+    padding-right: 8px;
+  }
 }
 .s-table thead th {
   font-size: 16px;
@@ -110,8 +122,18 @@
   display: grid;
   gap: 48px;
 }
-.s-split .d-heal p {
-  margin: 0;
+.s-split > * {
+  min-width: 0;
+}
+.s-split small {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+.s-page section p a {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
 }
 @media (min-width: 900px) {
   .s-split {
