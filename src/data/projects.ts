@@ -34,7 +34,7 @@ export const projects: Project[] = [
     id: 'catch-the-faker',
     title: 'Catch the Faker',
     description:
-      'Can you tell when a small language model is failing a test on purpose? This is a small replication of a 2026 study, extended with a detector that flags lopsided answer patterns and prompts that try to beat it. The code is tested, and my scoring reproduces the paper’s main figures for Llama 3 from its released answers. My own model runs come next.',
+      'Can you tell when a small language model is failing a test on purpose? This is a small replication of a 2026 study, extended with a detector that flags lopsided answer patterns and prompts that try to beat it. The code is tested, and my scoring reproduces the paper’s main figures for Llama 3 from its released answers. My own model runs are under way.',
     link: 'https://github.com/adwaitm1301/catch-the-faker',
     tags: ['Python', 'Language models', 'AI safety'],
     status: 'In progress, no results yet',
@@ -52,9 +52,10 @@ export const projects: Project[] = [
     id: 'cooperation-arena',
     title: 'Cooperation Arena',
     description:
-      'A multi-agent simulation of the iterated prisoner’s dilemma, a classic model of trust, in plain Java with no libraries. When 5% of moves were flipped by mistake, the strategy that copies its opponent survived in 88% of 500 runs, against 37% with no mistakes. It also includes a Q-learning agent.',
+      'A multi-agent simulation of the iterated prisoner’s dilemma, a classic model of trust, in plain Java. With 5% of moves flipped by mistake, the strategy that copies its opponent survived in 88% of 500 runs, against 37% with no mistakes. I also replicated an ICML 2025 experiment on Q-learning agents. Cooperation was common and fell with more exploration, as in the paper, but it did not disappear where the paper says it should.',
     link: 'https://github.com/adwaitm1301/cooperation-arena',
     tags: ['Java', 'Game theory', 'Reinforcement Learning'],
+    status: 'Research, measured results',
   },
   {
     id: 'one-level-up',

@@ -31,7 +31,7 @@ export const stops: Stop[] = [
   {
     name: 'Cooperation Arena',
     title: 'Cooperation Arena',
-    body: 'Prisoner’s dilemma strategies compete, evolve over generations and face a Q-learning agent. Plain Java, no libraries.',
+    body: 'Prisoner’s dilemma strategies compete, evolve over generations and face a Q-learning agent. Includes a replication of an ICML 2025 experiment. Plain Java, no libraries.',
     links: [{ label: 'See the code', href: 'https://github.com/adwaitm1301/cooperation-arena' }],
   },
   {

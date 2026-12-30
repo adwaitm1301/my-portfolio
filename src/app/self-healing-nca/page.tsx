@@ -140,7 +140,8 @@ export default function SelfHealing() {
       <section>
         <h2>What comes next</h2>
         <div>
-          <p>The next tests worth running are more seeds for both versions, and practice on straight cuts to see if the left half recovers.</p>
+          <p>I am training both versions again with two more seeds. I set the rule before starting: a difference counts as consistent only if all three seeds agree.</p>
+          <p>After that, practice on straight cuts could show whether the left half recovers.</p>
           <div className="h-row">
             <a className="h-btn h-btn-ink" href={CODE} target="_blank" rel="noopener noreferrer">
               Full results on GitHub

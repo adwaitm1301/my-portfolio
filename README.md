@@ -5,7 +5,7 @@ This is my personal site. Built it to actually show what I've been working on in
 ## what's on it
 
 - **Argue Back**: a Chrome extension that takes an AI answer apart in place.
-- **Cooperation Arena**: a multi-agent prisoner's dilemma simulation in plain Java.
+- **Cooperation Arena**: a multi-agent prisoner's dilemma simulation in plain Java, with a replication of an ICML 2025 Q-learning experiment.
 - **1NE Level Up**: a coaching website with a self assessment and report.
 - **Loophole Finder**: finds what AI-written rules allow by mistake, and closes the gap. First results are in.
 - **Self-Healing NCA**: a small PyTorch model that grows a flower from one pixel. The trained model runs live on the homepage. Training it to repair damage comes next.
